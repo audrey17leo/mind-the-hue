@@ -1,0 +1,95 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Mind the Hue surface: colourless until painted.
+// Paint tints the surface like a watercolour glaze, keeping the watercolour texture's own
+// light and dark underneath. The white "natural" brush brings back the texture's real colours.
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool use_albedo_tex = false;
+uniform vec4 albedo_color : source_color = vec4(1.0);
+uniform bool use_alpha_cutout = false;      // paper cut-outs: wings, tails, leaves
+uniform float triplanar_scale = 0.0;     // > 0: texture repeats per metre, projected from three sides. < 0: read the second UV set (one painted stone per block)
+uniform sampler2D paint_tex : source_color, filter_linear;
+uniform float colourless : hint_range(0.0, 1.0) = 0.9;
+uniform float paper_warmth : hint_range(0.0, 0.2) = 0.05;
+
+varying vec3 obj_pos;
+varying vec3 obj_nrm;
+varying vec2 stone_uv;
+varying vec3 world_pos;
+
+// colour blooms spreading back through the scene (colour_bloom.gd): xyz centre, w radius in metres
+uniform vec4 blooms[48];
+uniform int bloom_count = 0;
+uniform float faded_lift : hint_range(0.0, 0.5) = 0.18;   // how washed out the grey world looks
+
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float vnoise3(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+void vertex() {
+	obj_pos = VERTEX;
+	obj_nrm = NORMAL;
+	stone_uv = UV2;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+vec3 triplanar(vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= (w.x + w.y + w.z);
+	vec3 x = texture(albedo_tex, vec2(p.z, -p.y)).rgb;
+	vec3 y = texture(albedo_tex, vec2(p.x, p.z)).rgb;
+	vec3 z = texture(albedo_tex, vec2(p.x, -p.y)).rgb;
+	return x * w.x + y * w.y + z * w.z;
+}
+
+void fragment() {
+	vec3 base = albedo_color.rgb;
+	if (use_alpha_cutout && use_albedo_tex) {
+		ALPHA = texture(albedo_tex, UV).a;
+		ALPHA_SCISSOR_THRESHOLD = 0.5;
+	}
+	if (use_albedo_tex) {
+		if (triplanar_scale > 0.0) {
+			base *= triplanar(obj_pos * triplanar_scale, obj_nrm);
+		} else if (triplanar_scale < 0.0) {
+			base *= texture(albedo_tex, stone_uv).rgb;
+		} else {
+			base *= texture(albedo_tex, UV).rgb;
+		}
+	}
+	float lum = dot(base, vec3(0.299, 0.587, 0.114));
+	vec3 grey = mix(base, vec3(lum) + vec3(paper_warmth, paper_warmth * 0.6, 0.0), colourless);
+	grey = mix(grey, vec3(0.93, 0.91, 0.87), faded_lift);                 // faded, losing its colour
+
+	// blooms: a ragged watercolour edge creeping outward, with a darker tide line where it is still wet
+	float jag = (vnoise3(world_pos * 1.1) - 0.5) * 1.0 + (vnoise3(world_pos * 3.7) - 0.5) * 0.35;
+	float bloom = 0.0;
+	float tide = 0.0;
+	for (int i = 0; i < bloom_count; i++) {
+		float r = blooms[i].w;
+		if (r <= 0.0) continue;
+		float e = r - distance(world_pos, blooms[i].xyz) + jag * min(r, 1.5) * 0.7;
+		bloom = max(bloom, smoothstep(0.0, 0.3, e));
+		tide = max(tide, smoothstep(0.0, 0.08, e) * (1.0 - smoothstep(0.08, 0.35, e)));
+	}
+
+	vec4 paint = texture(paint_tex, UV);
+	float natural = smoothstep(0.85, 0.98, min(paint.r, min(paint.g, paint.b)));   // restoring brush
+	float pa = clamp(paint.a, 0.0, 1.0);
+	float restored = max(bloom, pa * natural);
+	vec3 col = mix(grey, base * (1.0 - 0.16 * tide), restored);
+
+	vec3 tinted = paint.rgb * (0.4 + 0.8 * lum);                           // coloured brushes glaze on top
+	ALBEDO = mix(col, tinted, pa * (1.0 - natural));
+	ROUGHNESS = 0.9;
+}

@@ -1,0 +1,23 @@
+; Mind the Hue - hand tracking test project (Godot 4.4 or newer)
+
+config_version=5
+
+[application]
+
+config/name="Mind the Hue - hand tracking test"
+run/main_scene="res://hand_tracking/portico_scene.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+
+[autoload]
+
+HandTracking="*res://hand_tracking/hand_tracking.gd"
+ColourBloom="*res://hand_tracking/colour_bloom.gd"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+jolt_physics_3d/queries/enable_ray_cast_face_index=true
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
