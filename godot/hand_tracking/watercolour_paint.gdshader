@@ -20,6 +20,10 @@ varying vec3 world_pos;
 
 // colour blooms spreading back through the scene (colour_bloom.gd): xyz centre, w radius in metres
 uniform vec4 blooms[48];
+uniform bool canvas = true;                 // false: ground, glass, lamps; never grey, never painted
+uniform vec4 wash_pos[8];                   // the players' washes on this part: xyz centre, w radius (metres)
+uniform vec4 wash_col[8];                   // rgb pigment, a strength
+uniform int wash_count = 0;
 uniform int bloom_count = 0;
 uniform float faded_lift : hint_range(0.0, 0.5) = 0.18;   // how washed out the grey world looks
 
@@ -67,29 +71,41 @@ void fragment() {
 			base *= texture(albedo_tex, UV).rgb;
 		}
 	}
-	float lum = dot(base, vec3(0.299, 0.587, 0.114));
-	vec3 grey = mix(base, vec3(lum) + vec3(paper_warmth, paper_warmth * 0.6, 0.0), colourless);
-	grey = mix(grey, vec3(0.93, 0.91, 0.87), faded_lift);                 // faded, losing its colour
+	if (!canvas) {
+		ALBEDO = base;
+	} else {
+		float lum = dot(base, vec3(0.299, 0.587, 0.114));
+		vec3 grey = mix(base, vec3(lum) + vec3(paper_warmth, paper_warmth * 0.6, 0.0), colourless);
+		grey = mix(grey, vec3(0.93, 0.91, 0.87), faded_lift);             // faded, waiting for colour
 
-	// blooms: a ragged watercolour edge creeping outward, with a darker tide line where it is still wet
-	float jag = (vnoise3(world_pos * 1.1) - 0.5) * 1.0 + (vnoise3(world_pos * 3.7) - 0.5) * 0.35;
-	float bloom = 0.0;
-	float tide = 0.0;
-	for (int i = 0; i < bloom_count; i++) {
-		float r = blooms[i].w;
-		if (r <= 0.0) continue;
-		float e = r - distance(world_pos, blooms[i].xyz) + jag * min(r, 1.5) * 0.7;
-		bloom = max(bloom, smoothstep(0.0, 0.3, e));
-		tide = max(tide, smoothstep(0.0, 0.08, e) * (1.0 - smoothstep(0.08, 0.35, e)));
+		float jag = (vnoise3(world_pos * 1.1) - 0.5) * 1.0 + (vnoise3(world_pos * 3.7) - 0.5) * 0.35;
+		vec3 col = grey;
+		// each wash is a transparent glaze: layers multiply like real watercolour, so yellow over blue makes green
+		for (int i = 0; i < wash_count; i++) {
+			float r = wash_pos[i].w;
+			if (r <= 0.0) continue;
+			float e = r - distance(world_pos, wash_pos[i].xyz) + jag * min(r, 2.0) * 0.45;
+			float cov = smoothstep(0.0, 0.25, e);
+			float tide = smoothstep(0.0, 0.06, e) * (1.0 - smoothstep(0.06, 0.3, e));
+			float k = wash_col[i].a;
+			col *= mix(vec3(1.0), wash_col[i].rgb, k * cov);
+			col *= 1.0 - 0.14 * tide * k;
+		}
+
+		// the older restore blooms and brush layer still work if anything feeds them
+		float bloom = 0.0;
+		for (int i = 0; i < bloom_count; i++) {
+			float r = blooms[i].w;
+			if (r <= 0.0) continue;
+			float e = r - distance(world_pos, blooms[i].xyz) + jag * min(r, 1.5) * 0.7;
+			bloom = max(bloom, smoothstep(0.0, 0.3, e));
+		}
+		vec4 paint = texture(paint_tex, UV);
+		float natural = smoothstep(0.85, 0.98, min(paint.r, min(paint.g, paint.b)));
+		float pa = clamp(paint.a, 0.0, 1.0);
+		col = mix(col, base, max(bloom, pa * natural));
+		vec3 tinted = paint.rgb * (0.4 + 0.8 * lum);
+		ALBEDO = mix(col, tinted, pa * (1.0 - natural));
 	}
-
-	vec4 paint = texture(paint_tex, UV);
-	float natural = smoothstep(0.85, 0.98, min(paint.r, min(paint.g, paint.b)));   // restoring brush
-	float pa = clamp(paint.a, 0.0, 1.0);
-	float restored = max(bloom, pa * natural);
-	vec3 col = mix(grey, base * (1.0 - 0.16 * tide), restored);
-
-	vec3 tinted = paint.rgb * (0.4 + 0.8 * lum);                           // coloured brushes glaze on top
-	ALBEDO = mix(col, tinted, pa * (1.0 - natural));
 	ROUGHNESS = 0.9;
 }

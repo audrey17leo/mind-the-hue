@@ -28,7 +28,14 @@ CONNECTIONS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (
 def get_model():
     if not os.path.exists(MODEL_PATH):
         print("Downloading the MediaPipe hand model (about 7 MB), only needed once...")
-        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+        try:  # Macs with python.org Python trust no certificates until set up, so use certifi's bundle when it is there
+            import certifi, ssl
+            ctx = ssl.create_default_context(cafile=certifi.where())
+        except ImportError:
+            ctx = None
+        with urllib.request.urlopen(MODEL_URL, context=ctx) as r, open(MODEL_PATH + ".part", "wb") as f:
+            f.write(r.read())
+        os.replace(MODEL_PATH + ".part", MODEL_PATH)
     return MODEL_PATH
 
 

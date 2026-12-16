@@ -5,29 +5,17 @@ Two parts run side by side.
 - **hand_tracker/**: a small Python program that watches the webcam, finds your hands with MediaPipe and sends them to Godot.
 - **godot/**: a Godot 4.4+ project. It opens on the UCL Portico, all grey. Paint it back to colour.
 
-## Controls
+## How to play
 
-| Hand | Do this | Result |
-|---|---|---|
-| Right | move it | the brush ring follows |
-| Right | pinch thumb and index | paints watercolour where the ring is |
-| Left | pinch and drag | walks the camera round the Portico, and tilts up and down |
-| Keys 1 to 6 | press | the Paint Mage's wing colours |
-| Key 7 | press | natural brush: brings back the real watercolour colours of the stone, steps, lawns and dome |
+Two players, one mage, one webcam. Stand side by side: whoever is on the **left half** of the camera is Player 1, the **right half** is Player 2.
 
-Every part paints separately: each column, the pediment, entablature, steps, back wall, drum, dome, lantern, both wings, the stone paving and portico floor, both lawns and hedges, six trees, the benches, planters and lamps, and six soft painted pigeons pecking about on the steps and forecourt. The steps and paving are laid stone by stone, each block showing one of the hand-painted stones, with grout lines between. Painting over a spot again deepens it, like layering watercolour.
+- **The pilot** flies the Paint Mage with WASD (Shift for faster, Space for her flying loop) and turns the view by pinching and dragging.
+- **The painter** points at a part of the Portico (a column, the pediment, a wing, a hedge) and pinches. A wash of their colour blooms over that part like wet watercolour. They can only reach parts close to the mage, so the pilot has to fly them there.
+- **Each player has their own colours.** Player 1 has sunflower, poppy and sage. Player 2 has sky, violet and teal. Pick one by pinching it in the palette (bottom left) or pressing 1 to 3. Washes are transparent, so colours mix where you layer them: sunflower over sky makes green.
+- **Swap roles** with Tab or the Swap button. You have to: a part only wakes up from a pale wash to full colour once you have **both** painted it.
+- The paving, steps, lawns, lamps and benches keep their own colour. R clears all the paint.
 
-## Moving around
-
-WASD walks round the quad, relative to where you are facing. Hold Shift to go faster. Your left hand still turns the view.
-
-## How the colour comes back
-
-The whole scene starts faded and grey, as if London has lost its colour. The default brush (key 7) brings back each object's own colour wherever it touches. Keep painting one area and the colour blooms outward with a ragged watercolour edge and a darker wet tide line, spreading across the ground, steps, columns and pigeons around it. Keys 1 to 6 glaze the Paint Mage's wing colours on top. R resets everything to grey.
-
-`colour_bloom.gd` (an autoload) runs the blooms. Tune `grow_per_dab` for how fast painting feeds a bloom, `spread_speed` for how fast colour creeps outward and `max_radius` for how far one bloom can reach. `faded_lift` and `colourless` on the shader set how washed out the grey world looks.
-
-Without the tracker running, it falls back to the mouse: left button paints and right-drag moves the camera.
+With no webcam, the mouse works: left click paints, right drag turns the view, Tab swaps who is painting.
 
 ## Running it on a UCL cluster PC
 

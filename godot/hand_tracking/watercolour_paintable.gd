@@ -13,6 +13,8 @@ const PAINT_LAYER := 1 << 19          ## physics layer 20, only used by the brus
 @export var stamp_strength := 0.10             ## how much each brush dab adds; lower = more watercolour glazing
 @export var triplanar_scale := 0.0             ## base texture repeats per metre; 0 uses the mesh UVs, below 0 the second UV set
 @export var triplanar_by_material := {}        ## per material name, overrides triplanar_scale
+@export var canvas := true                     ## false: this part keeps its own colour and can't be painted
+@export var natural_materials: Array = []      ## surfaces with these materials keep their own colour even on a canvas part
 
 var paint_image: Image
 var paint_texture: ImageTexture
@@ -22,6 +24,7 @@ var _dirty := false
 var _mdts: Array[MeshDataTool] = []
 var _face_offsets: Array[int] = []
 var _stamps := {}                      ## cache of brush dab images by colour and size
+var _canvas_surfaces: Array[int] = []
 
 
 func _ready() -> void:
@@ -96,6 +99,10 @@ func setup() -> void:
 		sm.set_shader_parameter("albedo_color", col)
 		sm.set_shader_parameter("triplanar_scale", tri)
 		sm.set_shader_parameter("paint_tex", paint_texture)
+		var paint_here := canvas and not (base and natural_materials.has(base.resource_name))
+		sm.set_shader_parameter("canvas", paint_here)
+		if paint_here:
+			_canvas_surfaces.append(s)
 		sm.set_shader_parameter("colourless", colourless)
 		set_surface_override_material(s, sm)
 
@@ -107,6 +114,27 @@ func setup() -> void:
 			body.collision_layer = PAINT_LAYER
 			body.collision_mask = 0
 			body.set_meta("paintable", self)
+
+
+## True when players can paint this part.
+func is_canvas() -> bool:
+	return not _canvas_surfaces.is_empty()
+
+
+## Roughly how far a wash has to spread from any point to cover the whole part, in metres.
+func fill_radius() -> float:
+	var box := global_transform * get_aabb()
+	return box.size.length()
+
+
+## Hand the players' washes to every paintable surface of this part.
+func set_washes(pos: PackedVector4Array, col: PackedVector4Array, count: int) -> void:
+	for s in _canvas_surfaces:
+		var sm := get_surface_override_material(s) as ShaderMaterial
+		if sm:
+			sm.set_shader_parameter("wash_pos", pos)
+			sm.set_shader_parameter("wash_col", col)
+			sm.set_shader_parameter("wash_count", count)
 
 
 func _process(_delta: float) -> void:

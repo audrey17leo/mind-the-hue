@@ -17,6 +17,8 @@ extends Node
 @export var smooth_beta := 0.02        ##   higher = less lag when moving fast
 @export var rotate_gain := 3.0         ## how far the model turns per hand movement
 @export var mouse_fallback := true
+@export var split_players := true      ## two people, one webcam: whoever is on the left half is player 1, the right half is player 2
+var painter_player := 1                ## which player holds the brush; the other one steers (pinch and drag turns the view)
 
 # ---- what the game reads ----
 var tracker_connected := false
@@ -106,7 +108,10 @@ func _read_packets(now: float) -> void:
 		for h in hands:
 			var lm := PackedFloat32Array(h.get("lm", []))
 			if lm.size() == 63:
-				_latest[str(h.get("side", ""))] = {"lm": lm, "time": now}
+				var key := str(h.get("side", ""))
+				if split_players:
+					key = "P1" if lm[0] < 0.5 else "P2"
+				_latest[key] = {"lm": lm, "time": now}
 
 
 func _point(lm: PackedFloat32Array, i: int) -> Vector2:
@@ -132,10 +137,14 @@ func _hand(side: String, now: float):
 
 func _update_from_hands(now: float, dt: float) -> void:
 	var view := get_viewport().get_visible_rect().size
+	var brush_key := brush_side
 	var other_side := "Left" if brush_side == "Right" else "Right"
+	if split_players:
+		brush_key = "P%d" % painter_player
+		other_side = "P%d" % (3 - painter_player)
 
 	# brush hand
-	var b = _hand(brush_side, now)
+	var b = _hand(brush_key, now)
 	if b == null:
 		brush_visible = false
 		brush_down = false
@@ -149,6 +158,8 @@ func _update_from_hands(now: float, dt: float) -> void:
 		elif not _brush_pinched and ratio < pinch_on:
 			_brush_pinched = true
 		var spot := _pinch_spot(b)
+		if split_players:                  # each player's half of the camera reaches the whole screen
+			spot.x = clampf((spot.x - (0.0 if painter_player == 1 else 0.5)) * 2.0, 0.0, 1.0)
 		var u := clampf((spot.x - frame_margin) / (1.0 - 2.0 * frame_margin), 0.0, 1.0)
 		var v := clampf((spot.y - frame_margin) / (1.0 - 2.0 * frame_margin), 0.0, 1.0)
 		brush_pos = Vector2(_fx.filter(u, dt) * view.x, _fy.filter(v, dt) * view.y)
