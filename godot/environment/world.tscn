@@ -1,0 +1,151 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hand_tracking/paint_all.gd" id="1_all"]
+[ext_resource type="Script" path="res://hand_tracking/model_rotator.gd" id="2_rot"]
+[ext_resource type="Script" path="res://hand_tracking/duet_painter.gd" id="3_painter"]
+[ext_resource type="Script" path="res://hand_tracking/duet_screen.gd" id="4_cursor"]
+[ext_resource type="PackedScene" path="res://paint_mage.glb" id="6_mage"]
+[ext_resource type="PackedScene" path="res://portico.glb" id="7_portico"]
+[ext_resource type="Script" path="res://hand_tracking/mage_player.gd" id="11_player"]
+[ext_resource type="Script" path="res://hand_tracking/duet_mode.gd" id="12_mode"]
+[ext_resource type="PackedScene" path="res://environment/world.glb" id="13_world"]
+[ext_resource type="Script" path="res://environment/env_scatter.gd" id="14_scatter"]
+[ext_resource type="Script" path="res://environment/island_look.gd" id="16_look"]
+[ext_resource type="Script" path="res://environment/painted_prop.gd" id="17_prop"]
+[ext_resource type="PackedScene" path="res://environment/assets/bridge.glb" id="18_bridge"]
+[ext_resource type="PackedScene" path="res://environment/assets/bridge_plain.glb" id="19_bridge"]
+[ext_resource type="Shader" path="res://environment/painted_sky.gdshader" id="20_sky"]
+[ext_resource type="Texture2D" path="res://environment/brush.png" id="21_painting"]
+[ext_resource type="Script" path="res://environment/colour_life.gd" id="23_life"]
+[ext_resource type="Script" path="res://environment/moods.gd" id="24_moods"]
+[ext_resource type="Script" path="res://environment/wonders.gd" id="22_wonders"]
+
+[sub_resource type="CapsuleShape3D" id="mage_capsule"]
+radius = 0.35
+height = 1.1
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("20_sky")
+shader_parameter/brush = ExtResource("21_painting")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+radiance_size = 1
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.64, 0.68, 0.96, 1)
+ambient_light_energy = 1.0
+tonemap_mode = 0
+glow_enabled = true
+glow_intensity = 0.55
+glow_bloom = 0.06
+glow_hdr_threshold = 0.95
+fog_enabled = true
+fog_light_color = Color(0.52, 0.76, 0.9, 1)
+fog_density = 0.0026
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_saturation = 1.12
+adjustment_contrast = 1.04
+
+[node name="World" type="Node3D"]
+
+[node name="Life" type="Node" parent="."]
+script = ExtResource("23_life")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8253356, -0.3848822, 0.41314262, 0, 0.73168886, 0.6816388, -0.5646425, -0.56258076, 0.60388887, 0, 0, 0)
+light_color = Color(1, 0.89, 0.7, 1)
+light_energy = 1.45
+shadow_enabled = true
+shadow_blur = 1.4
+directional_shadow_max_distance = 90.0
+
+[node name="Island" parent="." instance=ExtResource("13_world")]
+script = ExtResource("16_look")
+
+[node name="WaterlooBridge" parent="." instance=ExtResource("18_bridge")]
+transform = Transform3D(0.91180, 0, -0.41064, 0, 1, 0, 0.41064, 0, 0.91180, -22.804, 0.05, 42.598)
+script = ExtResource("17_prop")
+
+[node name="MillenniumBridge" parent="." instance=ExtResource("18_bridge")]
+transform = Transform3D(0.99755, 0, -0.06998, 0, 1, 0, 0.06998, 0, 0.99755, -64.836, 0.05, 26.352)
+script = ExtResource("17_prop")
+
+[node name="Environment" type="Node3D" parent="."]
+script = ExtResource("14_scatter")
+
+[node name="Wonders" type="Node3D" parent="." node_paths=PackedStringArray("follow")]
+script = ExtResource("22_wonders")
+follow = NodePath("../Mage")
+
+[node name="Portico" parent="." instance=ExtResource("7_portico")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -85.5, 0, -35.2)
+
+[node name="MakePaintable" type="Node" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("1_all")
+target = NodePath("../Portico")
+landmark_name = "the Portico"
+canvas_names = PackedStringArray("Column", "Entablature", "Pediment", "PorticoWall", "MainBlock", "DomeDrum", "Dome", "Lantern", "Wing", "Hedge", "Tree", "Planter")
+
+[node name="Mage" type="CharacterBody3D" parent="." node_paths=PackedStringArray("camera_pivot")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.4, 10)
+collision_layer = 2
+collision_mask = 524289
+motion_mode = 1
+script = ExtResource("11_player")
+camera_pivot = NodePath("../CameraPivot")
+
+[node name="Shape" type="CollisionShape3D" parent="Mage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+shape = SubResource("mage_capsule")
+
+[node name="PaintMage" parent="Mage" instance=ExtResource("6_mage")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 0)
+
+[node name="CameraPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 10)
+script = ExtResource("2_rot")
+yaw_sign = -1.0
+min_tilt_deg = -35.0
+max_tilt_deg = 10.0
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.98877108, 0.14943813, 0, -0.14943813, 0.98877108, 0, 1.6, 7.5)
+fov = 60.0
+far = 700.0
+
+[node name="Painter" type="Node" parent="." node_paths=PackedStringArray("camera", "mage")]
+script = ExtResource("3_painter")
+camera = NodePath("../CameraPivot/Camera3D")
+mage = NodePath("../Mage")
+
+[node name="GameMode" type="Node" parent="." node_paths=PackedStringArray("painter", "mage")]
+script = ExtResource("12_mode")
+painter = NodePath("../Painter")
+mage = NodePath("../Mage")
+
+[node name="Moods" type="Node" parent="." node_paths=PackedStringArray("mage", "world", "sun")]
+script = ExtResource("24_moods")
+mage = NodePath("../Mage")
+world = NodePath("../WorldEnvironment")
+sun = NodePath("../Sun")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Screen" type="Control" parent="UI" node_paths=PackedStringArray("painter", "game_mode", "moods")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4_cursor")
+painter = NodePath("../../Painter")
+game_mode = NodePath("../../GameMode")
+moods = NodePath("../../Moods")

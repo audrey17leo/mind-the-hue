@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://environment/life.gdshaderinc"
 // Mind the Hue surface: colourless until painted.
 // Paint tints the surface like a watercolour glaze, keeping the watercolour texture's own
 // light and dark underneath. The white "natural" brush brings back the texture's real colours.
@@ -25,7 +26,7 @@ uniform vec4 wash_pos[8];                   // the players' washes on this part:
 uniform vec4 wash_col[8];                   // rgb pigment, a strength
 uniform int wash_count = 0;
 uniform int bloom_count = 0;
-uniform float faded_lift : hint_range(0.0, 0.5) = 0.18;   // how washed out the grey world looks
+uniform float faded_lift : hint_range(0.0, 0.8) = 0.5;   // how washed out the grey world looks
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -72,12 +73,13 @@ void fragment() {
 		}
 	}
 	if (!canvas) {
-		ALBEDO = base;
+		ALBEDO = faded(base, life_at(world_pos));
 	} else {
 		float lum = dot(base, vec3(0.299, 0.587, 0.114));
 		vec3 grey = mix(base, vec3(lum) + vec3(paper_warmth, paper_warmth * 0.6, 0.0), colourless);
 		grey = mix(grey, vec3(0.93, 0.91, 0.87), faded_lift);             // faded, waiting for colour
 
+		grey = mix(grey, vec3(1.0, 0.985, 0.95) * (0.62 + 0.5 * lum), wash_count > 1 ? wash_col[0].a * 0.85 : 0.0);   // paint sits on bright paper
 		float jag = (vnoise3(world_pos * 1.1) - 0.5) * 1.0 + (vnoise3(world_pos * 3.7) - 0.5) * 0.35;
 		vec3 col = grey;
 		// each wash is a transparent glaze: layers multiply like real watercolour, so yellow over blue makes green

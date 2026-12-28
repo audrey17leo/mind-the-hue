@@ -1,21 +1,24 @@
-# Mind the Hue: paint the UCL Portico with your hands
+# Mind the Hue: bring the colour back to London
 
 Two parts run side by side.
 
 - **hand_tracker/**: a small Python program that watches the webcam, finds your hands with MediaPipe and sends them to Godot.
-- **godot/**: a Godot 4.4+ project. It opens on the UCL Portico, all grey. Paint it back to colour.
+- **godot/**: a Godot 4.4+ project. It opens in Trafalgar Square, in a London that has lost its colour.
 
 ## How to play
 
-Two players, one mage, one webcam. Stand side by side: whoever is on the **left half** of the camera is Player 1, the **right half** is Player 2.
+The whole city starts desaturated. Only painting changes that: when you paint something, everything around it floods back to full colour.
 
-- **The pilot** flies the Paint Mage with WASD (Shift for faster, Space for her flying loop) and turns the view by pinching and dragging.
-- **The painter** points at a part of the Portico (a column, the pediment, a wing, a hedge) and pinches. A wash of their colour blooms over that part like wet watercolour. They can only reach parts close to the mage, so the pilot has to fly them there.
-- **Each player has their own colours.** Player 1 has sunflower, poppy and sage. Player 2 has sky, violet and teal. Pick one by pinching it in the palette (bottom left) or pressing 1 to 3. Washes are transparent, so colours mix where you layer them: sunflower over sky makes green.
-- **Swap roles** with Tab or the Swap button. You have to: a part only wakes up from a pale wash to full colour once you have **both** painted it.
-- The paving, steps, lawns, lamps and benches keep their own colour. R clears all the paint.
+Two players, one mage, one webcam. Stand side by side: whoever is on the **left half** of the camera is Player 1, the **right half** is Player 2. Both hands paint at the same time.
 
-With no webcam, the mouse works: left click paints, right drag turns the view, Tab swaps who is painting.
+- **Fly** with WASD. Shift is faster, Space does a loop.
+- **Pinch the thing you want to paint** to lay a wash of your colour. Point anywhere on it. The Portico is seven big sections: dome, columns, pediment, front wall, two wings and the garden.
+- **It takes both of you.** The section stays wet for 9 seconds, shown by the ring round each brush. If the other player pinches it in that time, your colours mix, it wakes up, and the colour floods out. If it dries, just wet it again.
+- **Pinch anywhere else and drag** to turn the view.
+- **Colours**: Player 1's are bottom left, Player 2's bottom right. Pinch one to pick it.
+- **Where to paint**: the stone bowls in Trafalgar Square, Westminster, the City and the South Bank each wake their district. In Bloomsbury it's the Portico itself.
+
+With no webcam, the mouse works: left click paints, right drag turns the view, **Tab swaps which player the mouse is**, 1 to 3 pick a colour. R clears the paint on what you've painted. P turns the watercolour finish off and on, which is the first thing to try if it runs slowly.
 
 ## Running it on a UCL cluster PC
 
@@ -27,7 +30,7 @@ With no webcam, the mouse works: left click paints, right drag turns the view, T
    ```
    (`--user` installs without admin rights. If `py` isn't found, try `python`.) The first run downloads MediaPipe's hand model (about 7 MB).
 3. **The Accuratus webcam**: plug it in before starting the tracker. If the preview shows the PC's own camera, run `py hand_tracker.py --camera 1`. Slide the privacy cover open.
-4. Godot's top-left corner says `webcam hands: 2` when both hands are tracked.
+4. When both hands are tracked you see two brushes on screen, one per player.
 
 If the cluster blocks Python packages, `py hand_tracker.py --fake` won't help with real hands, but the mouse fallback still lets you test the painting.
 
@@ -45,8 +48,18 @@ If the cluster blocks Python packages, `py hand_tracker.py --fake` won't help wi
   - `model_rotator.gd`: left hand turns a model, or orbits a camera pivot
   - `brush_cursor.gd`: the on-screen brush
   - `pigeon_idle.gd`: makes a pigeon peck and shuffle round every few seconds
-  - `portico_scene.tscn`: the main scene
+  - `duet_painter.gd`: the two-player painting. Section names, drying time and palettes are at the top
+  - `duet_mode.gd`: what waking a section does to the city
+  - `portico_scene.tscn`: the earlier version, just the Portico
   - `test_scene.tscn`: a small test building
+
+- `environment/`: the open world
+  - `world.tscn`: the main scene
+  - `colour_life.gd` and `life.gdshaderinc`: where colour has come back, and what desaturated looks like
+  - `moods.gd`: each district's sky, light, haze and weather
+  - `wonders.gd`: the big set pieces, the meadow, the fireflies and the watercolour finish
+  - `env_scatter.gd` and `scatter.json`: every tree, plant and lamp
+  - `assets/`: the models. `paint/`: the Higgsfield watercolour swatches they're painted with
 
 ## The source folder
 

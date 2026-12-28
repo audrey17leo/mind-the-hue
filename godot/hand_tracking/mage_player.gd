@@ -9,14 +9,15 @@ extends CharacterBody3D
 @export var run_multiplier := 1.8
 @export var hover_height := 0.35           ## how far above the ground she floats
 @export var turn_speed := 10.0
-@export var bounds := 55.0                 ## how far from the Portico she can wander
+@export var bounds := 170.0                ## how far from the Hub she can wander
 @export var camera_height := 1.4           ## the point the camera orbits, above her feet
 
 var can_move := true
 var _anim: AnimationPlayer
 var _looping := false
 
-const GROUND_MASK := 1 << 19               ## the paintable world: paving, steps, lawns
+const GROUND_MASK := 1 | (1 << 19)         ## the island (layer 1) and the paintable landmarks
+const WATER_LEVEL := -0.55                 ## she skims over the Thames and the sea
 
 
 func _ready() -> void:
@@ -51,7 +52,8 @@ func _physics_process(delta: float) -> void:
 	var from := global_position + Vector3.UP * 3.0
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 30.0, GROUND_MASK)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var ground_y: float = hit["position"].y if not hit.is_empty() else 0.0
+	var ground_y: float = hit["position"].y if not hit.is_empty() else WATER_LEVEL
+	ground_y = maxf(ground_y, WATER_LEVEL)
 	var climb := (ground_y + hover_height - global_position.y) * 8.0
 
 	velocity = Vector3(flat.x, climb, flat.z)

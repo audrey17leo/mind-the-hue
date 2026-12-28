@@ -4,8 +4,8 @@ config_version=5
 
 [application]
 
-config/name="Mind the Hue - hand tracking test"
-run/main_scene="res://hand_tracking/portico_scene.tscn"
+config/name="Mind the Hue"
+run/main_scene="res://environment/world.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
 [autoload]
@@ -21,3 +21,14 @@ jolt_physics_3d/queries/enable_ray_cast_face_index=true
 [rendering]
 
 renderer/rendering_method="forward_plus"
+
+[shader_globals]
+
+life_map={
+"type": "sampler2D",
+"value": "res://environment/textures/life_none.png"
+}
+life_all={
+"type": "float",
+"value": 0.0
+}

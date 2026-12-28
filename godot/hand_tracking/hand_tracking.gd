@@ -28,6 +28,11 @@ var brush_down := false
 var rotate_down := false
 var rotate_delta := Vector2.ZERO       ## this frame's turn, in radians (x = around up, y = tilt)
 var hands_seen := 0
+## both players at once: player -> {pos (pixels), visible, down, busy}. "busy" is set by the painter while
+## that hand is holding a brush stroke or a button, so it doesn't also turn the view.
+var hands := {1: {"pos": Vector2.ZERO, "visible": false, "down": false, "busy": false}, 2: {"pos": Vector2.ZERO, "visible": false, "down": false, "busy": false}}
+var _filters := {}
+var _grab := {1: Vector2.INF, 2: Vector2.INF}
 
 var _udp := PacketPeerUDP.new()
 var _latest := {}                      ## side -> {"lm": PackedFloat32Array, "time": float}
@@ -86,10 +91,17 @@ func _process(delta: float) -> void:
 	_read_packets(now)
 	tracker_connected = now - _last_packet < 1.0
 	rotate_delta = Vector2.ZERO
-	if tracker_connected:
+	if tracker_connected and split_players:
+		_update_both(now, maxf(delta, 0.001))
+	elif tracker_connected:
 		_update_from_hands(now, maxf(delta, 0.001))
 	elif mouse_fallback:
 		_update_from_mouse()
+		for p in hands:
+			var mine: bool = p == painter_player
+			hands[p]["pos"] = brush_pos if mine else hands[p]["pos"]
+			hands[p]["visible"] = mine
+			hands[p]["down"] = mine and brush_down
 	else:
 		brush_visible = false
 		brush_down = false
@@ -183,6 +195,44 @@ func _update_from_hands(now: float, dt: float) -> void:
 			rotate_delta = (spot2 - _rotate_last) * rotate_gain * TAU * 0.25
 			_rotate_last = spot2
 		rotate_down = _rotate_pinched
+
+
+## Two people, two brushes, both live. Pinching the landmark paints; pinching anywhere else grabs the view and turns it.
+func _update_both(now: float, dt: float) -> void:
+	var view := get_viewport().get_visible_rect().size
+	for p in hands:
+		var h: Dictionary = hands[p]
+		var lm = _hand("P%d" % p, now)
+		if not _filters.has(p):
+			_filters[p] = [OneEuro.new(smooth_min_cutoff, smooth_beta), OneEuro.new(smooth_min_cutoff, smooth_beta)]
+		if lm == null:
+			h["visible"] = false
+			h["down"] = false
+			h["busy"] = false
+			_grab[p] = Vector2.INF
+			_filters[p][0].reset()
+			_filters[p][1].reset()
+			continue
+		var ratio := _pinch_ratio(lm)
+		if h["down"] and ratio > pinch_off:
+			h["down"] = false
+			h["busy"] = false
+		elif not h["down"] and ratio < pinch_on:
+			h["down"] = true
+		var spot := _pinch_spot(lm)
+		var u := clampf(((spot.x - (0.0 if p == 1 else 0.5)) * 2.0 - frame_margin) / (1.0 - 2.0 * frame_margin), 0.0, 1.0)
+		var v := clampf((spot.y - frame_margin) / (1.0 - 2.0 * frame_margin), 0.0, 1.0)
+		h["pos"] = Vector2(_filters[p][0].filter(u, dt) * view.x, _filters[p][1].filter(v, dt) * view.y)
+		h["visible"] = true
+		if h["down"] and not h["busy"]:
+			if _grab[p] != Vector2.INF:
+				rotate_delta += (spot - _grab[p]) * rotate_gain * TAU * 0.25
+			_grab[p] = spot
+		else:
+			_grab[p] = Vector2.INF
+	brush_pos = hands[painter_player]["pos"]
+	brush_visible = hands[painter_player]["visible"]
+	brush_down = hands[painter_player]["down"]
 
 
 func _update_from_mouse() -> void:
