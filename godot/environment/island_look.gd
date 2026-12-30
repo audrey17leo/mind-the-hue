@@ -9,11 +9,11 @@ func _ready() -> void:
 	ground.set_shader_parameter("paths", tex.call("textures/map_paths.png"))
 	ground.set_shader_parameter("brush", tex.call("brush.png"))
 	for s in ["winter", "summer", "spring", "autumn", "path"]:
-		ground.set_shader_parameter(s, tex.call("paint/ground_%s.png" % s))
+		ground.set_shader_parameter(s, tex.call("paint/ground_%s.jpg" % s))
 	ground.set_shader_parameter("stone", tex.call("paint/stone.png"))
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://environment/water.gdshader")
-	water.set_shader_parameter("paint", tex.call("paint/water.png"))
+	water.set_shader_parameter("paint", tex.call("paint/water.jpg"))
 	water.set_shader_parameter("brush", tex.call("brush.png"))
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D

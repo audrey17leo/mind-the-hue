@@ -7,18 +7,20 @@ Two parts run side by side.
 
 ## How to play
 
-The whole city starts desaturated. Only painting changes that: when you paint something, everything around it floods back to full colour.
+The whole city starts in lighter, washed-out versions of its colours. Only painting changes that: when you paint something, everything around it floods back to full colour.
 
 Two players, one mage, one webcam. Stand side by side: whoever is on the **left half** of the camera is Player 1, the **right half** is Player 2. Both hands paint at the same time.
 
 - **Fly** with WASD. Shift is faster, Space does a loop.
 - **Pinch the thing you want to paint** to lay a wash of your colour. Point anywhere on it. The Portico is seven big sections: dome, columns, pediment, front wall, two wings and the garden.
+- **What you can paint breathes with a soft glow**, and lights up when a brush is over it. Aim is forgiving: the brush leans towards the nearest unpainted section.
+- **The camera looks down on the world** while you explore. Near the Portico it swings down and turns to face it.
 - **It takes both of you.** The section stays wet for 9 seconds, shown by the ring round each brush. If the other player pinches it in that time, your colours mix, it wakes up, and the colour floods out. If it dries, just wet it again.
 - **Pinch anywhere else and drag** to turn the view.
 - **Colours**: Player 1's are bottom left, Player 2's bottom right. Pinch one to pick it.
 - **Where to paint**: the stone bowls in Trafalgar Square, Westminster, the City and the South Bank each wake their district. In Bloomsbury it's the Portico itself.
 
-With no webcam, the mouse works: left click paints, right drag turns the view, **Tab swaps which player the mouse is**, 1 to 3 pick a colour. R clears the paint on what you've painted. P turns the watercolour finish off and on, which is the first thing to try if it runs slowly.
+With no webcam, the mouse works: left click paints, right drag turns the view, **Tab swaps which player the mouse is**, 1 to 3 pick a colour. R clears the paint on what you've painted. If it runs slowly, lower the 3D anti-aliasing in Project Settings > Rendering > Anti Aliasing first.
 
 ## Running it on a UCL cluster PC
 
@@ -57,9 +59,11 @@ If the cluster blocks Python packages, `py hand_tracker.py --fake` won't help wi
   - `world.tscn`: the main scene
   - `colour_life.gd` and `life.gdshaderinc`: where colour has come back, and what desaturated looks like
   - `moods.gd`: each district's sky, light, haze and weather
-  - `wonders.gd`: the big set pieces, the meadow, the fireflies and the watercolour finish
+  - `wonders.gd`: the big set pieces, the boathouse in the river, chimney smoke and the fireflies
+  - `diorama_camera.gd`: the high view, and the swing down at the Portico
+  - `ground.gdshader`, `water.gdshader`, `paper.gdshader`, `card.gdshader`: how the ground, water, plants and the painted-card boathouse are drawn
   - `env_scatter.gd` and `scatter.json`: every tree, plant and lamp
-  - `assets/`: the models. `paint/`: the Higgsfield watercolour swatches they're painted with
+  - `assets/`: the models. `paint/`: the textures. Most are grown from six hand-painted watercolour squares: snow, summer grass, spring grass, autumn, sand and water
 
 ## The source folder
 

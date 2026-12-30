@@ -8,7 +8,7 @@ extends Node3D
 @export var square := 45.0                  ## metres; each square of the map is drawn or skipped as one
 @export var no_shadow: PackedStringArray = ["petals", "leaves"]
 
-const SMALL := ["grass", "flowers", "tulips", "petals", "leaves", "mushrooms"]
+const SMALL := ["grass", "tuft", "bloom", "flowers", "tulips", "petals", "leaves", "mushrooms"]
 
 
 func _ready() -> void:

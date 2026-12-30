@@ -104,6 +104,8 @@ func setup() -> void:
 		if paint_here:
 			_canvas_surfaces.append(s)
 		sm.set_shader_parameter("colourless", colourless)
+		if paint_here and ResourceLoader.exists("res://environment/paint/brushwork.png"):
+			sm.set_shader_parameter("brushwork", load("res://environment/paint/brushwork.png"))
 		set_surface_override_material(s, sm)
 
 	# collision so the brush ray can find this mesh; it moves with the mesh
@@ -125,6 +127,15 @@ func is_canvas() -> bool:
 func fill_radius() -> float:
 	var box := global_transform * get_aabb()
 	return box.size.length()
+
+
+## The two colours that woke this part.
+func set_pigments(a: Color, b: Color) -> void:
+	for s in _canvas_surfaces:
+		var sm := get_surface_override_material(s) as ShaderMaterial
+		if sm:
+			sm.set_shader_parameter("pigment_a", Vector3(a.r, a.g, a.b))
+			sm.set_shader_parameter("pigment_b", Vector3(b.r, b.g, b.b))
 
 
 ## Hand the players' washes to every paintable surface of this part.

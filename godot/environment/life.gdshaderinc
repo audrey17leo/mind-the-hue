@@ -8,7 +8,16 @@ float life_at(vec3 w) {
 	float l = texture(life_map, uv).a; l = smoothstep(0.30, 0.62, l + n * 0.09 * (1.0 - l));
 	return max(mix(l, life_all, smoothstep(0.0, 0.08, away)), smoothstep(0.75, 1.0, life_all));
 }
-vec3 faded(vec3 c, float l) {                         // desaturated, waiting for paint
-	float g = dot(c, vec3(0.3, 0.59, 0.11)); vec3 s = mix(vec3(g), c, 0.08) * vec3(1.0, 0.985, 0.97);
-	return mix(mix(s, vec3(0.90, 0.885, 0.86), 0.24), c, l);
+uniform float fade_colour : hint_range(0.0, 1.0) = 0.86;     // how much hue is left before it is painted
+uniform float fade_light : hint_range(0.0, 1.0) = 0.44;      // how much lighter it is
+vec3 faded(vec3 c, float l) {                         // a lighter, softer version of the same colour, waiting for paint
+	float g = dot(c, vec3(0.3, 0.59, 0.11)); vec3 s = mix(vec3(g), c, fade_colour);
+	return mix(mix(s, vec3(0.94, 0.91, 0.87), fade_light), c, l);
+}
+// Things between the camera and the mage go stippled, so you never lose her behind a tree.
+global uniform vec3 mage_at;
+bool in_the_way(vec3 w, vec3 cam, vec2 px) {
+	vec3 d = mage_at - cam; float t = dot(w - cam, d) / max(dot(d, d), 0.01); if (t < 0.02 || t > 0.93) return false;
+	float away = length(w - (cam + d * t)); ivec2 q = ivec2(int(px.x) & 3, int(px.y) & 3); int b[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+	return smoothstep(0.9, 2.3, away) < (float(b[q.y * 4 + q.x]) + 0.5) / 16.0 * 0.92;
 }

@@ -25,8 +25,12 @@ uniform bool canvas = true;                 // false: ground, glass, lamps; neve
 uniform vec4 wash_pos[8];                   // the players' washes on this part: xyz centre, w radius (metres)
 uniform vec4 wash_col[8];                   // rgb pigment, a strength
 uniform int wash_count = 0;
+uniform sampler2D brushwork : repeat_enable, filter_linear_mipmap_anisotropic;    // real watercolour, so painted walls have paint on them
+uniform vec3 pigment_a = vec3(1.0);          // the two players' own colours, still showing where they didn't fully mix
+uniform vec3 pigment_b = vec3(1.0);
+instance uniform float pulse = 0.0;           // glows when a brush is over it
 uniform int bloom_count = 0;
-uniform float faded_lift : hint_range(0.0, 0.8) = 0.5;   // how washed out the grey world looks
+uniform float faded_lift : hint_range(0.0, 0.8) = 0.30;   // how washed out the grey world looks
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -76,10 +80,9 @@ void fragment() {
 		ALBEDO = faded(base, life_at(world_pos));
 	} else {
 		float lum = dot(base, vec3(0.299, 0.587, 0.114));
-		vec3 grey = mix(base, vec3(lum) + vec3(paper_warmth, paper_warmth * 0.6, 0.0), colourless);
-		grey = mix(grey, vec3(0.93, 0.91, 0.87), faded_lift);             // faded, waiting for colour
+		vec3 grey = mix(faded(base, 0.0), vec3(0.93, 0.90, 0.85), faded_lift);     // the lighter version of itself, waiting for paint
 
-		grey = mix(grey, vec3(1.0, 0.985, 0.95) * (0.62 + 0.5 * lum), wash_count > 1 ? wash_col[0].a * 0.85 : 0.0);   // paint sits on bright paper
+		grey = mix(grey, vec3(1.0, 0.985, 0.95) * (0.66 + 0.55 * lum), wash_count > 1 ? wash_col[0].a * 0.85 : 0.0);   // paint sits on bright paper
 		float jag = (vnoise3(world_pos * 1.1) - 0.5) * 1.0 + (vnoise3(world_pos * 3.7) - 0.5) * 0.35;
 		vec3 col = grey;
 		// each wash is a transparent glaze: layers multiply like real watercolour, so yellow over blue makes green
@@ -92,6 +95,20 @@ void fragment() {
 			float k = wash_col[i].a;
 			col *= mix(vec3(1.0), wash_col[i].rgb, k * cov);
 			col *= 1.0 - 0.14 * tide * k;
+		}
+
+		float wet = wash_count > 0 ? wash_col[0].a * smoothstep(0.0, 0.25, wash_pos[0].w - distance(world_pos, wash_pos[0].xyz) + jag * 0.8) : 0.0;
+		if (wet > 0.001) {
+			vec3 an = abs(obj_nrm); an = pow(an, vec3(4.0)); an /= an.x + an.y + an.z; vec3 q = world_pos * 0.16;
+			vec3 bw = texture(brushwork, q.zy).rgb * an.x + texture(brushwork, q.xz).rgb * an.y + texture(brushwork, q.xy).rgb * an.z;
+			float pool = bw.g;                   // 0 thin and pale, 1 where the pigment gathered
+			float who = smoothstep(0.38, 0.62, vnoise3(world_pos * 0.21 + 3.0) * 0.7 + vnoise3(world_pos * 0.63) * 0.3);
+			float lc = dot(col, vec3(0.3, 0.59, 0.11)); vec3 own = mix(pigment_a, pigment_b, who); own *= lc / max(dot(own, vec3(0.3, 0.59, 0.11)), 0.05);
+			col = mix(col, own, 0.68 * wet); // more pigment means richer, never greyer
+			float top = max(col.r, max(col.g, col.b));
+			vec3 hue = col / max(top, 0.05);
+			vec3 painted = top * mix(mix(hue, vec3(1.0), 0.16), pow(hue, vec3(2.1)), pool);
+			col = mix(col, painted, wet);
 		}
 
 		// the older restore blooms and brush layer still work if anything feeds them
@@ -109,5 +126,6 @@ void fragment() {
 		vec3 tinted = paint.rgb * (0.4 + 0.8 * lum);
 		ALBEDO = mix(col, tinted, pa * (1.0 - natural));
 	}
+	EMISSION = vec3(1.0, 0.86, 0.62) * pulse;
 	ROUGHNESS = 0.9;
 }

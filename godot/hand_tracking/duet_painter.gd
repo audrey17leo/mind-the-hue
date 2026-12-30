@@ -31,6 +31,8 @@ var chips: Array = []
 var last_mix := Color.WHITE
 var _sections := {}                      ## "landmark/section" -> state
 var _was := {1: false, 2: false}
+var _over := {1: "", 2: ""}            ## landmark/section under each brush
+var _glow := {}
 
 func _ready() -> void:
 	add_to_group("duet_painter")
@@ -91,6 +93,7 @@ func _physics_process(_delta: float) -> void:
 		var pressed: bool = h["down"] and not _was[p]
 		_was[p] = h["down"]
 		hover[p] = ""
+		_over[p] = ""
 		if not h["visible"]:
 			continue
 		if pressed:
@@ -106,10 +109,11 @@ func _physics_process(_delta: float) -> void:
 			if used:
 				h["busy"] = true
 				continue
-		var hit := _pick(h["pos"])
+		var hit := _aim(p, h["pos"])
 		if hit.is_empty():
 			continue
 		hover[p] = section_name(hit["part"])
+		_over[p] = str(hit["part"].get_meta("landmark", "")) + "/" + hover[p]
 		if pressed:
 			h["busy"] = true
 			wash(p, hit["part"], hit["position"])
@@ -146,8 +150,32 @@ func wash(p: int, part: Node, at: Vector3) -> void:
 	elif not s["awake"]:
 		s["wet"] = wet_for
 		s["by"] = p
+	var first: Color = s["washes"][0]["col"]
+	var last: Color = s["washes"][-1]["col"]
+	for n in s["parts"]:
+		n.set_pigments(first, last)
+
+## Anything you can still paint breathes softly. Whatever a brush is over lights up, all of that section at once.
+func _light_up(delta: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	for n in get_tree().get_nodes_in_group("paintable"):
+		if not n.is_canvas():
+			continue
+		var key := str(n.get_meta("landmark", "")) + "/" + section_name(n)
+		var s: Dictionary = _sections.get(key, {})
+		var want := 0.0
+		if not s.get("awake", false):
+			want = 0.03 + 0.03 * sin(t * 2.0)
+			if s.get("wet", 0.0) > 0.0:
+				want = 0.10 + 0.08 * sin(t * 6.0)            # wet: hurry up
+			if key == _over[1] or key == _over[2]:
+				want += 0.16
+		var g: float = lerpf(_glow.get(n, 0.0), want, 1.0 - exp(-delta * 10.0))
+		_glow[n] = g
+		n.set_instance_shader_parameter("pulse", g)
 
 func _process(delta: float) -> void:
+	_light_up(delta)
 	for s in _sections.values():
 		var want := 0.95 if s["awake"] else 0.62 if s["wet"] > 0.0 else 0.20
 		s["strength"] = move_toward(s["strength"], want, delta * (1.2 if want > s["strength"] else 0.25))
@@ -180,6 +208,43 @@ func _mixed(washes: Array) -> Color:
 	var n: float = 1.0 / float(washes.size())
 	c = Color(pow(c.r, n), pow(c.g, n), pow(c.b, n))
 	return Color.from_hsv(c.h, clampf(c.s * 1.6, 0.42, 0.60), clampf(c.v * 1.2, 0.0, 0.93))
+
+## Hands wobble and hedges are thin, so the brush leans towards what you most likely mean:
+## first whatever your partner has just wetted, then anything close by that still needs paint.
+func _aim(p: int, screen: Vector2) -> Dictionary:
+	var direct := _pick(screen)
+	var best := _wants(p, direct)
+	if best == 2 or (best == 1 and not _partner_waiting(p)):
+		return direct
+	var found := direct
+	var unit: float = get_viewport().get_visible_rect().size.y / 100.0
+	for ring in [2.2, 4.4, 6.6]:
+		for i in 10:
+			var h := _pick(screen + Vector2.from_angle(TAU * (i + ring) / 10.0) * ring * unit)
+			var score := _wants(p, h)
+			if score > best:
+				best = score
+				found = h
+		if best == 2 or (best == 1 and not _partner_waiting(p)):
+			break
+	return found
+
+func _state(hit: Dictionary) -> Dictionary:
+	return _sections.get(str(hit["part"].get_meta("landmark", "")) + "/" + section_name(hit["part"]), {})
+
+func _wants(p: int, hit: Dictionary) -> int:
+	if hit.is_empty():
+		return -1
+	var s := _state(hit)
+	if s.get("awake", false):
+		return 0
+	return 2 if s.get("wet", 0.0) > 0.0 and s.get("by", 0) != p else 1
+
+func _partner_waiting(p: int) -> bool:
+	for s in _sections.values():
+		if not s["awake"] and s["wet"] > 0.0 and s["by"] != p:
+			return true
+	return false
 
 func _pick(screen: Vector2) -> Dictionary:
 	if camera == null:

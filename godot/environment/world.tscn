@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://hand_tracking/paint_all.gd" id="1_all"]
-[ext_resource type="Script" path="res://hand_tracking/model_rotator.gd" id="2_rot"]
+[ext_resource type="Script" path="res://environment/diorama_camera.gd" id="2_rot"]
 [ext_resource type="Script" path="res://hand_tracking/duet_painter.gd" id="3_painter"]
 [ext_resource type="Script" path="res://hand_tracking/duet_screen.gd" id="4_cursor"]
 [ext_resource type="PackedScene" path="res://paint_mage.glb" id="6_mage"]
@@ -39,17 +39,18 @@ ambient_light_source = 2
 ambient_light_color = Color(0.64, 0.68, 0.96, 1)
 ambient_light_energy = 1.0
 tonemap_mode = 0
-glow_enabled = true
-glow_intensity = 0.55
-glow_bloom = 0.06
-glow_hdr_threshold = 0.95
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.2
+ssao_power = 1.4
+ssao_light_affect = 0.15
 fog_enabled = true
 fog_light_color = Color(0.52, 0.76, 0.9, 1)
 fog_density = 0.0026
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_saturation = 1.12
-adjustment_contrast = 1.04
+adjustment_saturation = 1.04
+adjustment_contrast = 1.0
 
 [node name="World" type="Node3D"]
 
@@ -64,7 +65,7 @@ transform = Transform3D(0.8253356, -0.3848822, 0.41314262, 0, 0.73168886, 0.6816
 light_color = Color(1, 0.89, 0.7, 1)
 light_energy = 1.45
 shadow_enabled = true
-shadow_blur = 1.4
+shadow_blur = 1.0
 directional_shadow_max_distance = 90.0
 
 [node name="Island" parent="." instance=ExtResource("13_world")]
@@ -92,7 +93,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -85.5, 0, -35.2)
 script = ExtResource("1_all")
 target = NodePath("../Portico")
 landmark_name = "the Portico"
-canvas_names = PackedStringArray("Column", "Entablature", "Pediment", "PorticoWall", "MainBlock", "DomeDrum", "Dome", "Lantern", "Wing", "Hedge", "Tree", "Planter")
+leave_out = PackedStringArray("Tree")
+canvas_names = PackedStringArray("Column", "Entablature", "Pediment", "PorticoWall", "MainBlock", "DomeDrum", "Dome", "Lantern", "Wing", "Hedge", "Planter")
 
 [node name="Mage" type="CharacterBody3D" parent="." node_paths=PackedStringArray("camera_pivot")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.4, 10)
@@ -109,16 +111,14 @@ shape = SubResource("mage_capsule")
 [node name="PaintMage" parent="Mage" instance=ExtResource("6_mage")]
 transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 0)
 
-[node name="CameraPivot" type="Node3D" parent="."]
+[node name="CameraPivot" type="Node3D" parent="." node_paths=PackedStringArray("mage")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 10)
 script = ExtResource("2_rot")
-yaw_sign = -1.0
-min_tilt_deg = -35.0
-max_tilt_deg = 10.0
+mage = NodePath("../Mage")
 
 [node name="Camera3D" type="Camera3D" parent="CameraPivot"]
 transform = Transform3D(1, 0, 0, 0, 0.98877108, 0.14943813, 0, -0.14943813, 0.98877108, 0, 1.6, 7.5)
-fov = 60.0
+fov = 38.0
 far = 700.0
 
 [node name="Painter" type="Node" parent="." node_paths=PackedStringArray("camera", "mage")]

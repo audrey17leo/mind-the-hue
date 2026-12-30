@@ -9,6 +9,7 @@ const PAINTABLE := preload("res://hand_tracking/watercolour_paintable.gd")
 @export var target: Node3D
 @export var landmark_name := ""          ## what the game calls this, e.g. "the Portico"; defaults to the target's name
 @export var canvas_names: PackedStringArray = []
+@export var leave_out: PackedStringArray = []      ## parts of the model to drop, by the start of their name
 @export var natural_materials: Array = ["Glass", "Iron", "Bark"]
 @export var texels_per_metre := 48.0
 @export var triplanar_by_material := {
@@ -31,6 +32,12 @@ func _apply() -> void:
 		if mi.get_script() != null:
 			continue
 		var part := _part_name(mi)
+		var skip := false
+		for c in leave_out:
+			skip = skip or part.begins_with(c)
+		if skip:
+			mi.queue_free()
+			continue
 		var is_canvas := canvas_names.is_empty()
 		for c in canvas_names:
 			if part.begins_with(c):

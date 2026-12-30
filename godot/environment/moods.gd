@@ -9,13 +9,13 @@ const NAMES := ["Bloomsbury", "Westminster", "The City", "South Bank", "Trafalga
 const LINES := ["where it is always the first snow", "where it is always four o'clock", "where the river learned to fly", "where the market never closes", "where all the colours used to meet"]
 const HEART := [Vector2(-80, -26), Vector2(97, -20), Vector2(82, 54), Vector2(-74, 87)]
 #                        winter            summer            spring            autumn            hub
-const SUN := [Color("dfe6ff"), Color("ffedbe"), Color("ffe0dc"), Color("ffd2a0"), Color("ffecd0")]
-const SUN_E := [1.18, 1.42, 1.26, 1.55, 1.30]
-const SHADOW := [Color("8fa6e8"), Color("8fb4e6"), Color("b9a4ea"), Color("c3a0dc"), Color("a8aee8")]
-const SHADOW_E := [1.12, 0.98, 1.06, 1.18, 1.02]
+const SUN := [Color("ffdcb8"), Color("ffe6bc"), Color("ffdfcb"), Color("ffcf98"), Color("ffe2c0")]
+const SUN_E := [0.96, 1.08, 1.0, 1.06, 1.02]
+const SHADOW := [Color("8db6ea"), Color("94b6d8"), Color("aeb0e0"), Color("b39cc8"), Color("a3b4de")]
+const SHADOW_E := [0.84, 0.70, 0.78, 0.78, 0.78]
 const HAZE := [Color("d5e0f2"), Color("bfe6e2"), Color("f3d3e4"), Color("f6bd8e"), Color("dcdcea")]
-const HAZE_D := [0.0036, 0.0022, 0.0034, 0.0036, 0.0028]
-const TILT := [Vector3(-34, -26, 0), Vector3(-52, -40, 0), Vector3(-40, -30, 0), Vector3(-30, -38, 0), Vector3(-42, -48, 0)]
+const HAZE_D := [0.0014, 0.0010, 0.0012, 0.0014, 0.0012]
+const TILT := [Vector3(-34, -52, 0), Vector3(-44, -48, 0), Vector3(-40, -50, 0), Vector3(-32, -54, 0), Vector3(-40, -50, 0)]
 var share := PackedFloat32Array([0, 0, 0, 0, 1])   ## winter, summer, spring, autumn, Hub
 var region := 4
 var card := ""
@@ -35,7 +35,7 @@ func _ready() -> void:
 		m.resize(64, 45, Image.INTERPOLATE_LANCZOS)
 		m.resize(32, 22, Image.INTERPOLATE_BILINEAR)
 		_maps.append(m)
-	_weather = [_fall("snow", 420, 0.13, 1.0, Color("ffffff")), _fall("seed", 60, 0.20, -0.15, Color("fffbe0")), _fall("petal", 170, 0.20, 0.8, Color("ffc3da")), _fall("leaf", 130, 0.27, 1.1, Color("f59a45"))]
+	_weather = [_fall("snow", 160, 0.10, 1.0, Color("ffffff")), _fall("seed", 24, 0.20, -0.15, Color("fffbe0")), _fall("petal", 70, 0.20, 0.8, Color("ffc3da")), _fall("leaf", 50, 0.26, 1.1, Color("f59a45"))]
 	_step(1000.0)
 	card_age = 0.0
 	card = NAMES[4]
@@ -70,7 +70,7 @@ func _step(delta: float) -> void:
 		card_line = LINES[best]
 		card_age = 0.0
 	var living := _life.at(p) if _life else 1.0
-	_colour = lerpf(_colour, 0.42 + 0.58 * maxf(living, _life.whole if _life else 1.0), 1.0 - exp(-delta * 0.9))
+	_colour = lerpf(_colour, 0.72 + 0.28 * maxf(living, _life.whole if _life else 1.0), 1.0 - exp(-delta * 0.9))
 	var sc := Color(0, 0, 0)
 	var sh := Color(0, 0, 0)
 	var hz := Color(0, 0, 0)
