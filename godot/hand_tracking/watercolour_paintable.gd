@@ -13,6 +13,9 @@ const PAINT_LAYER := 1 << 19          ## physics layer 20, only used by the brus
 @export var stamp_strength := 0.10             ## how much each brush dab adds; lower = more watercolour glazing
 @export var triplanar_scale := 0.0             ## base texture repeats per metre; 0 uses the mesh UVs, below 0 the second UV set
 @export var triplanar_by_material := {}        ## per material name, overrides triplanar_scale
+@export var finish_by_material := {}           ## what each material is built of, see `finish` in watercolour_paint.gdshader; "Part/Material" beats "Material"
+@export var texture_by_material := {}          ## and the painting it wears, for leaves and grass
+@export var part := ""
 @export var canvas := true                     ## false: this part keeps its own colour and can't be painted
 @export var natural_materials: Array = []      ## surfaces with these materials keep their own colour even on a canvas part
 
@@ -99,6 +102,13 @@ func setup() -> void:
 		sm.set_shader_parameter("albedo_color", col)
 		sm.set_shader_parameter("triplanar_scale", tri)
 		sm.set_shader_parameter("paint_tex", paint_texture)
+		var kind := base.resource_name if base else ""
+		if finish_by_material.has(kind):
+			sm.set_shader_parameter("finish", int(finish_by_material.get(part + "/" + kind, finish_by_material[kind])))
+			sm.set_shader_parameter("stone", load("res://environment/paint/wc_stone.png"))
+		if texture_by_material.has(kind):
+			sm.set_shader_parameter("albedo_tex", load(texture_by_material[kind]))
+			sm.set_shader_parameter("use_albedo_tex", true)
 		var paint_here := canvas and not (base and natural_materials.has(base.resource_name))
 		sm.set_shader_parameter("canvas", paint_here)
 		if paint_here:

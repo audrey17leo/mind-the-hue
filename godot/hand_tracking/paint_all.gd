@@ -14,10 +14,15 @@ const PAINTABLE := preload("res://hand_tracking/watercolour_paintable.gd")
 @export var texels_per_metre := 48.0
 @export var triplanar_by_material := {
 	"Stone": 0.2, "StoneWing": 0.17, "Blocks": 0.4, "Paving": 0.34,
-	"Grass": 0.2, "Leaves": 0.5, "Lead": 0.3, "Bark": 1.0, "Banner": 0.1, "Feather": 1.5,
+	"Grass": 0.07, "Leaves": 0.5, "Lead": 0.3, "Bark": 1.0, "Banner": 0.1, "Feather": 1.5,
 	"StoneBlock": -1.0, "Grout": 0.3,
 	"PigeonPainted": 0.0,
 }
+@export var finish_by_material := {
+	"Stone": 1, "PorticoWall/Stone": 2, "StoneWing": 2, "Blocks": 3, "StoneBlock": 4, "Lead": 1, "Glass": 7, "Leaves": 6, "Grass": 6,
+	"Grout": 0, "StepsCore/Grout": 5,
+}
+@export var texture_by_material := {"Leaves": "res://environment/paint/leaf_deep.png", "Grass": "res://environment/paint/ground_summer.jpg"}
 
 func _ready() -> void:
 	_apply.call_deferred()
@@ -46,6 +51,9 @@ func _apply() -> void:
 		mi.set("texels_per_metre", texels_per_metre)
 		mi.set("triplanar_by_material", triplanar_by_material)
 		mi.set("canvas", is_canvas)
+		mi.set("finish_by_material", finish_by_material)
+		mi.set("texture_by_material", texture_by_material)
+		mi.set("part", part)
 		mi.set("natural_materials", natural_materials)
 		mi.call("setup")
 		mi.set_meta("landmark", landmark_name if landmark_name != "" else String(target.name))

@@ -42,7 +42,7 @@ If the cluster blocks Python packages, `py hand_tracker.py --fake` won't help wi
 
 ## What's in the Godot folder
 
-- `portico.glb`: the Portico model, 28 paintable parts, with your four watercolour sheets embedded
+- `portico.glb`: the Portico model. Its stone, steps, paving and windows are drawn by `hand_tracking/watercolour_paint.gdshader` from the hand-painted stone, and `finish_by_material` in `paint_all.gd` says which part is built of what
 - `textures/`: the flattened, seamless watercolour sheets (stone speckle A and B, sand blocks, green wash, grey wash) and `stone_atlas.png`, 19 painted stones cut from the blocks photo
 - `pigeon.glb`: a soft, rounded pigeon painted gouache-style (broad brush strokes, warm light and cool shadow painted in), in the style of the tanuki reference
 - `paint_mage.glb`: the Paint Mage, hovering by the steps

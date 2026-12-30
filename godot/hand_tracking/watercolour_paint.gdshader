@@ -9,6 +9,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform bool use_albedo_tex = false;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform bool use_alpha_cutout = false;      // paper cut-outs: wings, tails, leaves
+uniform int finish = 0;                  // what it's built of: 0 its own texture, 1 smooth stone, 2 fine cut blocks, 3 heavy blocks, 4 paving slabs, 5 long steps, 6 leaves or grass, 7 windows
+uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;       // the hand-painted stone, close up
 uniform float triplanar_scale = 0.0;     // > 0: texture repeats per metre, projected from three sides. < 0: read the second UV set (one painted stone per block)
 uniform sampler2D paint_tex : source_color, filter_linear;
 uniform float colourless : hint_range(0.0, 1.0) = 0.9;
@@ -76,13 +78,39 @@ vec3 triplanar(vec3 p, vec3 n) {
 	return x * w.x + y * w.y + z * w.z;
 }
 
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 9321.7); }
+vec3 daub(vec2 uv, float seed) {              // a patch of the stone painting, a different one for every block
+	vec2 o = vec2(fract(seed * 7.31), fract(seed * 3.77)); vec3 mean = textureLod(stone, vec2(0.5), 9.0).rgb;
+	return texture(stone, uv * 0.42 + o).rgb / mean * 0.62 + texture(stone, uv.yx * 0.13 + o.yx).rgb / mean * 0.38;
+}
+vec3 stonework(vec3 p, vec3 n) {
+	vec3 a = abs(n); vec2 uv = a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy; bool flat_ = a.y > max(a.x, a.z);
+	const vec3 COOL = vec3(0.60, 0.57, 0.56); const vec3 WARM = vec3(0.80, 0.70, 0.55); const vec3 PAPER = vec3(0.90, 0.87, 0.80);
+	if (finish == 1) return mix(COOL, WARM, 0.72) * 1.06 * pow(daub(uv, 0.3), vec3(0.95));
+	if (finish == 4) { float s = stone_uv.x; return mix(COOL, WARM, 0.25 + 0.65 * fract(s * 5.7)) * (0.80 + 0.22 * fract(s * 11.3)) * pow(daub(uv, s), vec3(1.10)); }
+	vec2 size = finish == 3 ? vec2(1.25, 0.64) : finish == 5 ? vec2(3.4, 50.0) : vec2(1.75, 0.80);
+	if (flat_ && finish != 5) size = vec2(1.6, 1.3);
+	vec2 q = uv + (vec2(vnoise3(p * 1.6), vnoise3(p * 1.6 + 7.0)) - 0.5) * (finish == 3 ? 0.06 : 0.025);      // a ruler was never used
+	float row = floor(q.y / size.y); if (finish == 5) row = floor(p.y / 0.13 + 0.5) + floor(p.z / 0.36) * 3.0;
+	float along = q.x / size.x + 0.5 * mod(row, 2.0) + 0.22 * hash2(vec2(row, 3.0)); float col = floor(along); float s = hash2(vec2(col, row) + (a.x > a.z ? 17.0 : 0.0));
+	vec2 f = vec2(fract(along), fract(q.y / size.y)); vec2 e = min(f, 1.0 - f) * size; if (finish == 5) e.y = 9.0;
+	float d = min(e.x, e.y); float r = finish == 3 ? 0.10 : 0.03; vec2 k = max(vec2(r) - e, 0.0); if (k.x > 0.0 && k.y > 0.0) d = r - length(k);     // slightly rounded corners
+	vec3 c = mix(COOL, WARM, 0.35 + 0.60 * s) * (0.90 + 0.18 * fract(s * 13.7)) * pow(daub(uv, s), vec3(finish == 3 ? 1.25 : 1.10));
+	float rough = vnoise3(p * 9.0);
+	if (finish == 3) {                          // thick blocks: bare paper between them, paint pooled dark along the lower edge
+		c *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.17, d)) * (0.45 + 0.55 * step(f.y, 0.5)) * (0.6 + 0.6 * rough); return mix(PAPER, c, smoothstep(0.012, 0.030, d + (rough - 0.5) * 0.016));
+	}
+	float line = (1.0 - smoothstep(0.006, 0.022, d)) * smoothstep(0.22, 0.45, vnoise3(p * 1.3) * 0.7 + rough * 0.3);      // a fine brush line that runs out in places
+	return c * (1.0 - 0.36 * line) * (1.0 - 0.10 * (1.0 - smoothstep(0.02, 0.14, d)));
+}
 void fragment() {
 	vec3 base = albedo_color.rgb; vec3 glow_ = vec3(0.0);
 	if (use_alpha_cutout && use_albedo_tex) {
 		ALPHA = texture(albedo_tex, UV).a;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 	}
-	if (use_albedo_tex) {
+	if (finish >= 1 && finish <= 5) base = stonework(world_pos, obj_nrm) * mix(vec3(1.0), albedo_color.rgb / 0.96, finish == 1 ? 1.0 : 0.0);
+	else if (use_albedo_tex) {
 		if (triplanar_scale > 0.0) {
 			base *= triplanar(obj_pos * triplanar_scale, obj_nrm);
 		} else if (triplanar_scale < 0.0) {
@@ -92,10 +120,15 @@ void fragment() {
 		}
 	}
 	if (!canvas) {
-		ALBEDO = faded(base, life_at(world_pos));
+		float alive = life_at(world_pos);
+		if (finish == 7) {                       // the lights come on as the building wakes
+			float room = stone_uv.x; float lit = smoothstep(room * 0.7, room * 0.7 + 0.25, alive - 0.05) * step(0.22, fract(room * 7.7)); float w2 = vnoise3(world_pos * 1.4);
+			base = mix(vec3(0.13, 0.17, 0.30), vec3(0.24, 0.30, 0.46), w2); base = mix(base, vec3(0.95, 0.70, 0.34), lit * 0.9); glow_ = vec3(1.0, 0.66, 0.26) * lit * (0.25 + 0.30 * w2);
+		}
+		ALBEDO = faded(base, alive);
 	} else {
 		float lum = dot(base, vec3(0.299, 0.587, 0.114));
-		vec3 grey = mix(faded(base, 0.0), vec3(0.93, 0.90, 0.85), faded_lift);     // the lighter version of itself, waiting for paint
+		vec3 grey = mix(faded(base, 0.0), vec3(0.93, 0.90, 0.85), finish == 6 ? 0.04 : finish == 0 ? faded_lift : faded_lift * 0.45);     // the lighter version of itself, waiting for paint
 
 		grey = mix(grey, vec3(1.0, 0.985, 0.95) * (0.66 + 0.55 * lum), wash_count > 1 ? wash_col[0].a * 0.85 : 0.0);   // paint sits on bright paper
 		float jag = (vnoise3(world_pos * 1.1) - 0.5) * 1.0 + (vnoise3(world_pos * 3.7) - 0.5) * 0.35;
@@ -139,7 +172,7 @@ void fragment() {
 				float amount = 0.62 + 0.38 * smoothstep(0.15, 0.9, soft.a);
 				float depth = amount * (0.58 + 0.72 * bw.g) + rim * 0.42;                         // pools and thin places
 				vec3 ink = soft.rgb / max(soft.a, 0.02); ink = mix(ink, w.rgb / max(w.a, 0.02), 0.5);
-				float form = clamp(lum / 0.80, 0.45, 1.12);                                      // the stonework still shows through the glaze
+				float form = clamp(lum / (finish == 0 || finish == 6 ? 0.80 : 0.62), 0.45, 1.12);                                      // the stonework still shows through the glaze
 				vec3 paper = mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.985, 0.95) * form, 0.70);
 				vec3 painted = paper * exp(-ink * depth * 0.95);
 				col = mix(col, painted, cover); glow_ = painted * cover * 0.16;             // light coming back through the paint, off the white paper
