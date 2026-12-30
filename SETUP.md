@@ -16,11 +16,13 @@ Two players, one mage, one webcam. Stand side by side: whoever is on the **left 
 - **What you can paint breathes with a soft glow**, and lights up when a brush is over it. Aim is forgiving: the brush leans towards the nearest unpainted section.
 - **The camera looks down on the world** while you explore. Near the Portico it swings down and turns to face it.
 - **It takes both of you.** The section stays wet for 9 seconds, shown by the ring round each brush. If the other player pinches it in that time, your colours mix, it wakes up, and the colour floods out. If it dries, just wet it again.
-- **Pinch anywhere else and drag** to turn the view.
+- **Pinch anywhere else and drag** to look around, up and down included.
 - **Colours**: Player 1's are bottom left, Player 2's bottom right. Pinch one to pick it.
 - **Where to paint**: the stone bowls in Trafalgar Square, Westminster, the City and the South Bank each wake their district. In Bloomsbury it's the Portico itself.
 
-With no webcam, the mouse works: left click paints, right drag turns the view, **Tab swaps which player the mouse is**, 1 to 3 pick a colour. R clears the paint on what you've painted. If it runs slowly, lower the 3D anti-aliasing in Project Settings > Rendering > Anti Aliasing first.
+Looking around: two-finger swipe on a trackpad, right drag with a mouse, or the arrow keys. Pinch the trackpad or roll the wheel to zoom. C puts the view back.
+
+With no webcam, the mouse works: left click paints, **Tab swaps which player the mouse is**, 1 to 3 pick a colour. R clears the paint on what you've painted. If it runs slowly, lower the 3D anti-aliasing in Project Settings > Rendering > Anti Aliasing first.
 
 ## Running it on a UCL cluster PC
 
@@ -61,6 +63,7 @@ If the cluster blocks Python packages, `py hand_tracker.py --fake` won't help wi
   - `moods.gd`: each district's sky, light, haze and weather
   - `wonders.gd`: the big set pieces, the boathouse in the river, chimney smoke and the fireflies
   - `diorama_camera.gd`: the high view, and the swing down at the Portico
+  - `smoke.gdshader`: the boathouse smoke, as wet blots of paint
   - `ground.gdshader`, `water.gdshader`, `paper.gdshader`, `card.gdshader`: how the ground, water, plants and the painted-card boathouse are drawn
   - `env_scatter.gd` and `scatter.json`: every tree, plant and lamp
   - `assets/`: the models. `paint/`: the textures. Most are grown from six hand-painted watercolour squares: snow, summer grass, spring grass, autumn, sand and water

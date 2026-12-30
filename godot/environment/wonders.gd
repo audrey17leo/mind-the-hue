@@ -19,7 +19,7 @@ func _ready() -> void:
 			if it["solid"]:
 				(m as MeshInstance3D).create_trimesh_collision()
 		if it["a"] == "boathouse":
-			n.add_child(_smoke(Vector3(-0.22, 3.95, -1.2)))
+			n.add_child(_smoke(Vector3(-0.22, 3.78, -1.2)))
 			n.add_child(_island())
 	for w: Dictionary in _read("wells.json"):
 		_dig_well(w)
@@ -42,46 +42,40 @@ func _dig_well(w: Dictionary) -> void:
 			m.set_meta("landmark", name_)
 			m.set_meta("part", part)
 
-## Soft puffs curling out of the boathouse stovepipe: somebody has the kettle on.
+## Wet blots of paint curling out of the boathouse stovepipe: somebody has the kettle on.
 func _smoke(at: Vector3) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.position = at
-	p.amount = 12
-	p.lifetime = 5.0
-	p.preprocess = 5.0
+	p.amount = 11
+	p.lifetime = 6.5
+	p.preprocess = 6.5
 	p.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 8, 6))
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.25, 1, 0)
-	pm.spread = 7.0
-	pm.initial_velocity_min = 0.45
-	pm.initial_velocity_max = 0.6
-	pm.gravity = Vector3(0.05, 0.02, 0)
-	pm.scale_min = 0.8
-	pm.scale_max = 1.2
+	pm.spread = 9.0
+	pm.initial_velocity_min = 0.42
+	pm.initial_velocity_max = 0.56
+	pm.gravity = Vector3(0.05, 0.01, 0)
+	pm.scale_min = 0.85
+	pm.scale_max = 1.25
+	pm.anim_offset_min = 0.0                         # a different blot each time
+	pm.anim_offset_max = 1.0
 	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.25))
+	grow.add_point(Vector2(0, 0.30))
+	grow.add_point(Vector2(0.4, 0.68))
 	grow.add_point(Vector2(1, 1))
 	var grow_tex := CurveTexture.new()
 	grow_tex.curve = grow
 	pm.scale_curve = grow_tex
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
-	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 0.98, 0.95, 0.55), Color(1, 1, 1, 0)])
-	var fade_tex := GradientTexture1D.new()
-	fade_tex.gradient = fade
-	pm.color_ramp = fade_tex
 	p.process_material = pm
-	var puff := SphereMesh.new()
-	puff.radius = 0.24
-	puff.height = 0.48
-	puff.radial_segments = 12
-	puff.rings = 6
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff.material = mat
-	p.draw_pass_1 = puff
+	var blot := QuadMesh.new()
+	blot.size = Vector2(1.5, 1.5)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://environment/smoke.gdshader")
+	mat.set_shader_parameter("grain", load("res://environment/paint/paper_grain.png"))
+	blot.material = mat
+	p.draw_pass_1 = blot
+	p.draw_order = GPUParticles3D.DRAW_ORDER_LIFETIME
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 

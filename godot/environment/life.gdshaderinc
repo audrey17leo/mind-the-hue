@@ -19,5 +19,6 @@ global uniform vec3 mage_at;
 bool in_the_way(vec3 w, vec3 cam, vec2 px) {
 	vec3 d = mage_at - cam; float t = dot(w - cam, d) / max(dot(d, d), 0.01); if (t < 0.02 || t > 0.93) return false;
 	float away = length(w - (cam + d * t)); ivec2 q = ivec2(int(px.x) & 3, int(px.y) & 3); int b[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-	return smoothstep(0.9, 2.3, away) < (float(b[q.y * 4 + q.x]) + 0.5) / 16.0 * 0.92;
+	float k = mix(0.3, 1.0, t);      // a narrow cone from the lens, so standing under a tree still looks like standing under a tree
+	return smoothstep(0.9 * k, 2.3 * k, away) < (float(b[q.y * 4 + q.x]) + 0.5) / 16.0 * 0.92;
 }
