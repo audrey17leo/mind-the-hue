@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 #include "res://environment/life.gdshaderinc"
-// Painted paper. `paint` is a swatch of real watercolour. Every strip of paper takes its
+// Painted paper. `paint` is a swatch cut from the Higgsfield watercolour sheets. Every strip of paper takes its
 // own random patch of it, so no two leaves match. The mesh colours only steer it lighter, darker or snowier.
 // UV2.x is a random number per strip, UV2.y is 1 on cut strips and 0 on solid shapes.
 uniform sampler2D paint : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -14,9 +14,12 @@ uniform float contrast : hint_range(0.5, 3.0) = 1.0;     // how strongly the bru
 uniform bool keep_colour = false;
 uniform bool whole = false;            // lay the swatch down as it is
 uniform bool see_through = true;
-varying float tint; varying vec3 where;
-void vertex() { where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; tint = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9, 78.2))) * 437.5); }
+varying float tint; varying vec3 where; varying float here;
+void vertex() {
+	here = appear(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD); VERTEX.y *= mix(0.55, 1.0, here);      // it grows up out of the paper as you come near
+	 where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; tint = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9, 78.2))) * 437.5); }
 void fragment() {
+	if (here < 0.999 && speckle(FRAGCOORD.xy) > here) discard;
 	if (see_through && !IN_SHADOW_PASS && in_the_way(where, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	float strip = step(0.5, UV2.y);
 	vec2 at = fract(vec2(UV2.x * 7.31 + tint, UV2.x * 3.17 + tint * 2.0));

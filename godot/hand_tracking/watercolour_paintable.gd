@@ -129,6 +129,56 @@ func fill_radius() -> float:
 	return box.size.length()
 
 
+## Wet paint for the whole landmark, shared by all its parts.
+func set_water(w: PaintWater) -> void:
+	for s in _canvas_surfaces:
+		var sm := get_surface_override_material(s) as ShaderMaterial
+		if sm:
+			sm.set_shader_parameter("water", w.texture())
+			sm.set_shader_parameter("water_from", w.origin)
+			sm.set_shader_parameter("water_cell", w.cell)
+			sm.set_shader_parameter("water_dims", Vector3(w.dims))
+			sm.set_shader_parameter("water_across", float(w.across))
+			sm.set_shader_parameter("wet_paint", true)
+
+
+## Places spread evenly over this part, in world space, with the way each one faces: [[where, normal], ...]
+func sample_points(per_square_metre: float, most: int) -> Array:
+	var areas := PackedFloat32Array()
+	var faces: Array = []
+	var total := 0.0
+	for s in _canvas_surfaces:
+		if s >= _mdts.size():
+			continue
+		var m := _mdts[s]
+		for f in m.get_face_count():
+			var a := global_transform * m.get_vertex(m.get_face_vertex(f, 0))
+			var b := global_transform * m.get_vertex(m.get_face_vertex(f, 1))
+			var c := global_transform * m.get_vertex(m.get_face_vertex(f, 2))
+			var cr := (b - a).cross(c - a)
+			if cr.length() < 1e-6:
+				continue
+			total += cr.length() * 0.5
+			areas.append(total)
+			faces.append([a, b, c, (global_transform.basis * m.get_face_normal(f)).normalized()])
+	var out := []
+	var n := clampi(int(total * per_square_metre), 12, most)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(name))
+	if faces.is_empty():
+		return out
+	for i in n:
+		var k := mini(areas.bsearch(total * (i + 0.5) / n), faces.size() - 1)
+		var u := rng.randf()
+		var v := rng.randf()
+		if u + v > 1.0:
+			u = 1.0 - u
+			v = 1.0 - v
+		var q: Array = faces[k]
+		out.append([q[0] + (q[1] - q[0]) * u + (q[2] - q[0]) * v, q[3]])
+	return out
+
+
 ## The two colours that woke this part.
 func set_pigments(a: Color, b: Color) -> void:
 	for s in _canvas_surfaces:

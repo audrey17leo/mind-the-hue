@@ -1,5 +1,5 @@
 extends Node3D
-## The magical layer: giant arches, spires and waterfalls, ancient trees, curling vines,
+## The bigger pieces: ancient trees, the boathouse and its pond, the stone bowls, London across the water,
 ## and a few fireflies round the player.
 
 @export var follow: Node3D
@@ -16,6 +16,8 @@ func _ready() -> void:
 		add_child(n)
 		for m in n.find_children("*", "MeshInstance3D", true, false):
 			PaintLibrary.dress((m as MeshInstance3D).mesh)
+			if it["a"] == "skyline":
+				(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if it["solid"]:
 				(m as MeshInstance3D).create_trimesh_collision()
 		if it["a"] == "boathouse":

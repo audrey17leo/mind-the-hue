@@ -28,6 +28,7 @@ var brush_down := false
 var rotate_down := false
 var rotate_delta := Vector2.ZERO       ## this frame's turn, in radians (x = around up, y = tilt)
 var hands_seen := 0
+var starting := 0.0                    ## counts down while the webcam window is opening
 ## both players at once: player -> {pos (pixels), visible, down, busy}. "busy" is set by the painter while
 ## that hand is holding a brush stroke or a button, so it doesn't also turn the view.
 var hands := {1: {"pos": Vector2.ZERO, "visible": false, "down": false, "busy": false}, 2: {"pos": Vector2.ZERO, "visible": false, "down": false, "busy": false}}
@@ -86,7 +87,33 @@ func _ready() -> void:
 		push_warning("HandTracking: could not listen on UDP port %d (error %d)" % [port, err])
 
 
+## Opens the hand tracker (a separate little program that watches the webcam). The first time, it sets itself up.
+func start_tracker() -> void:
+	if tracker_connected or starting > 0.0:
+		return
+	var home := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	if OS.get_name() == "macOS":
+		# a fresh launcher written by the game opens straight away; a downloaded one gets stopped by macOS
+		var go := OS.get_user_data_dir().path_join("hand tracker.command")
+		var f := FileAccess.open(go, FileAccess.WRITE)
+		if f == null:
+			return
+		f.store_string("#!/bin/bash\nexec bash \"%s\"\n" % home.path_join("Start hand tracker.command").c_escape())
+		f.close()
+		FileAccess.set_unix_permissions(go, 0b111101101 as FileAccess.UnixPermissionFlags)
+		OS.create_process("/usr/bin/open", [go])
+	elif OS.get_name() == "Windows":
+		OS.shell_open(home.path_join("Start hand tracker.bat"))
+	else:
+		return
+	starting = 90.0
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.is_echo() and event.physical_keycode == KEY_H:
+		start_tracker()
+
 func _process(delta: float) -> void:
+	starting = maxf(0.0, starting - delta)
 	var now := Time.get_ticks_msec() / 1000.0
 	_read_packets(now)
 	tracker_connected = now - _last_packet < 1.0

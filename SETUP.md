@@ -12,17 +12,18 @@ The whole city starts in lighter, washed-out versions of its colours. Only paint
 Two players, one mage, one webcam. Stand side by side: whoever is on the **left half** of the camera is Player 1, the **right half** is Player 2. Both hands paint at the same time.
 
 - **Fly** with WASD. Shift is faster, Space does a loop.
-- **Pinch the thing you want to paint** to lay a wash of your colour. Point anywhere on it. The Portico is seven big sections: dome, columns, pediment, front wall, two wings and the garden.
-- **What you can paint breathes with a soft glow**, and lights up when a brush is over it. Aim is forgiving: the brush leans towards the nearest unpainted section.
+- **Pinch and drag to paint.** Paint goes down where your hand goes, bleeds outwards and mixes with whatever is next to it. Hold still and it keeps soaking in. Nothing dries up or disappears.
+- **It takes both of you.** The Portico is seven big sections: dome, columns, pediment, front wall, two wings and the garden. When about half of a section is covered and both players have put colour on it, the rest fills itself in and the colour floods out. If it's only waiting for one of you, that player's colours bounce.
 - **The camera looks down on the world** while you explore. Near the Portico it swings down and turns to face it.
-- **It takes both of you.** The section stays wet for 9 seconds, shown by the ring round each brush. If the other player pinches it in that time, your colours mix, it wakes up, and the colour floods out. If it dries, just wet it again.
 - **Pinch anywhere else and drag** to look around, up and down included.
 - **Colours**: Player 1's are bottom left, Player 2's bottom right. Pinch one to pick it.
 - **Where to paint**: the stone bowls in Trafalgar Square, Westminster, the City and the South Bank each wake their district. In Bloomsbury it's the Portico itself.
 
 Looking around: two-finger swipe on a trackpad, right drag with a mouse, or the arrow keys. Pinch the trackpad or roll the wheel to zoom. C puts the view back.
 
-With no webcam, the mouse works: left click paints, **Tab swaps which player the mouse is**, 1 to 3 pick a colour. R clears the paint on what you've painted. If it runs slowly, lower the 3D anti-aliasing in Project Settings > Rendering > Anti Aliasing first.
+**Hand tracking**: press H in the game, or click the little hand in the top right corner. It opens the hand tracker, which sets itself up the first time (a few minutes, needs internet and Python 3.9 to 3.12). The hand turns yellow when the webcam is on and green when it can see your hands.
+
+With no webcam, the mouse works: hold left click and drag to paint. One person can play both sides: click any of the six colours (or press 1 to 6) and the mouse picks up that player's brush. R clears the paint on what you've painted. If it runs slowly, lower the 3D anti-aliasing in Project Settings > Rendering > Anti Aliasing first.
 
 ## Running it on a UCL cluster PC
 
@@ -62,6 +63,7 @@ If the cluster blocks Python packages, `py hand_tracker.py --fake` won't help wi
   - `colour_life.gd` and `life.gdshaderinc`: where colour has come back, and what desaturated looks like
   - `moods.gd`: each district's sky, light, haze and weather
   - `wonders.gd`: the big set pieces, the boathouse in the river, chimney smoke and the fireflies
+  - `../hand_tracking/paint_water.gd` and `.gdshader`: the wet paint, running and mixing in a box of cells round each landmark. The edges use the same idea as Ramotion's Aquarelle library: look the paint up slightly to one side, pushed about by two sizes of noise
   - `diorama_camera.gd`: the high view, and the swing down at the Portico
   - `smoke.gdshader`: the boathouse smoke, as wet blots of paint
   - `ground.gdshader`, `water.gdshader`, `paper.gdshader`, `card.gdshader`: how the ground, water, plants and the painted-card boathouse are drawn

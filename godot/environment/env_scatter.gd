@@ -8,6 +8,7 @@ extends Node3D
 @export var square := 45.0                  ## metres; each square of the map is drawn or skipped as one
 @export var no_shadow: PackedStringArray = ["petals", "leaves"]
 
+const MIDDLE := ["bush", "shrub", "fan", "mound", "rock", "boulder", "bench", "reeds"]
 const SMALL := ["grass", "tuft", "bloom", "flowers", "tulips", "petals", "leaves", "mushrooms"]
 
 
@@ -33,8 +34,8 @@ func _ready() -> void:
 
 
 func _place(asset: String, items: Array) -> int:
-	var looks: Array[Mesh] = []                      # the asset, plus its _b version if there is one
-	for path in ["%s/%s.glb" % [asset_dir, asset], "%s/%s_b.glb" % [asset_dir, asset]]:
+	var looks: Array[Mesh] = []                      # the asset, plus its _b and _c versions if there are any
+	for path in ["%s/%s.glb" % [asset_dir, asset], "%s/%s_b.glb" % [asset_dir, asset], "%s/%s_c.glb" % [asset_dir, asset]]:
 		var mesh := _mesh_from(path)
 		if mesh:
 			looks.append(mesh)
@@ -68,8 +69,9 @@ func _place(asset: String, items: Array) -> int:
 		mmi.multimesh = mm
 		mmi.position = middle
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if SMALL.has(kind):
-			mmi.visibility_range_end = 90.0
+		var see := 62.0 if SMALL.has(kind) else 88.0 if MIDDLE.has(kind) else 135.0      # things fade in as you walk up to them
+		mmi.set_instance_shader_parameter("sight", see)
+		mmi.visibility_range_end = see + square * 0.75
 		add_child(mmi)
 	return items.size()
 

@@ -25,6 +25,12 @@ uniform bool canvas = true;                 // false: ground, glass, lamps; neve
 uniform vec4 wash_pos[8];                   // the players' washes on this part: xyz centre, w radius (metres)
 uniform vec4 wash_col[8];                   // rgb pigment, a strength
 uniform int wash_count = 0;
+uniform bool wet_paint = false;              // the brushed paint from paint_water.gd
+uniform sampler2D water : filter_linear, repeat_disable;
+uniform vec3 water_from = vec3(0.0);
+uniform float water_cell = 0.3;
+uniform vec3 water_dims = vec3(8.0);
+uniform float water_across = 1.0;
 uniform sampler2D brushwork : repeat_enable, filter_linear_mipmap_anisotropic;    // real watercolour, so painted walls have paint on them
 uniform vec3 pigment_a = vec3(1.0);          // the two players' own colours, still showing where they didn't fully mix
 uniform vec3 pigment_b = vec3(1.0);
@@ -45,6 +51,15 @@ float vnoise3(vec3 x) {
 		mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
 }
 
+vec4 water_slice(vec3 q, float z) {
+	vec2 tile = vec2(mod(z, water_across), floor(z / water_across)); vec2 sheet = vec2(water_dims.x * water_across, water_dims.y * ceil(water_dims.z / water_across));
+	return textureLod(water, (tile * water_dims.xy + clamp(q.xy, vec2(0.5), water_dims.xy - 0.5)) / sheet, 0.0);
+}
+vec4 water_at(vec3 w) {                      // read the box of cells smoothly, between slices too
+	vec3 q = (w - water_from) / water_cell; if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, water_dims))) return vec4(0.0);
+	float z = clamp(q.z - 0.5, 0.0, water_dims.z - 1.001); float a = floor(z); return mix(water_slice(q, a), water_slice(q, a + 1.0), z - a);
+}
+
 void vertex() {
 	obj_pos = VERTEX;
 	obj_nrm = NORMAL;
@@ -62,7 +77,7 @@ vec3 triplanar(vec3 p, vec3 n) {
 }
 
 void fragment() {
-	vec3 base = albedo_color.rgb;
+	vec3 base = albedo_color.rgb; vec3 glow_ = vec3(0.0);
 	if (use_alpha_cutout && use_albedo_tex) {
 		ALPHA = texture(albedo_tex, UV).a;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
@@ -111,6 +126,26 @@ void fragment() {
 			col = mix(col, painted, wet);
 		}
 
+		if (wet_paint) {
+			// Aquarelle's trick: look the paint up a little to one side, pushed about by a big noise and a small one, so every edge bleeds
+			float s = water_cell; float n1 = vnoise3(world_pos / (s * 5.0)) * 6.283; float n2 = vnoise3(world_pos / (s * 1.25) + 9.0) * 6.283; float n3 = vnoise3(world_pos / (s * 0.42) + 4.0) * 6.283;
+			vec3 push = vec3(cos(n1), sin(n1), sin(n1 + 2.0)) * s * 1.5 + vec3(cos(n2), sin(n2), cos(n2 + 1.0)) * s * 0.60 + vec3(cos(n3), sin(n3), sin(n3)) * s * 0.22;
+			vec4 w = water_at(world_pos + push); vec4 soft = water_at(world_pos + push * 0.4);
+			float edge = 0.115; float cover = smoothstep(edge, edge + 0.055, w.a);
+			if (cover > 0.001) {
+				vec3 an = pow(abs(obj_nrm), vec3(4.0)); an /= an.x + an.y + an.z; vec3 q = world_pos * (0.05 / s);
+				vec3 bw = texture(brushwork, q.zy).rgb * an.x + texture(brushwork, q.xz).rgb * an.y + texture(brushwork, q.xy).rgb * an.z;
+				float rim = cover * (1.0 - smoothstep(edge + 0.05, edge + 0.20, w.a));              // pigment carried to the edge as it dries
+				float amount = 0.62 + 0.38 * smoothstep(0.15, 0.9, soft.a);
+				float depth = amount * (0.58 + 0.72 * bw.g) + rim * 0.42;                         // pools and thin places
+				vec3 ink = soft.rgb / max(soft.a, 0.02); ink = mix(ink, w.rgb / max(w.a, 0.02), 0.5);
+				float form = clamp(lum / 0.80, 0.45, 1.12);                                      // the stonework still shows through the glaze
+				vec3 paper = mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.985, 0.95) * form, 0.70);
+				vec3 painted = paper * exp(-ink * depth * 0.95);
+				col = mix(col, painted, cover); glow_ = painted * cover * 0.16;             // light coming back through the paint, off the white paper
+			}
+		}
+
 		// the older restore blooms and brush layer still work if anything feeds them
 		float bloom = 0.0;
 		for (int i = 0; i < bloom_count; i++) {
@@ -126,6 +161,6 @@ void fragment() {
 		vec3 tinted = paint.rgb * (0.4 + 0.8 * lum);
 		ALBEDO = mix(col, tinted, pa * (1.0 - natural));
 	}
-	EMISSION = vec3(1.0, 0.86, 0.62) * pulse;
+	EMISSION = vec3(1.0, 0.86, 0.62) * pulse + glow_;
 	ROUGHNESS = 0.9;
 }

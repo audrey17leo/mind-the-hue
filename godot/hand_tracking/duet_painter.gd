@@ -1,16 +1,16 @@
 extends Node
-## Two players, one wash. How you paint something as big as the Portico.
+## Two players, two brushes, one watercolour. How you paint something as big as the Portico.
 ##
-## A landmark is a handful of big sections (the dome, the columns, a wing), never fiddly little parts.
-## You stand back and point; anywhere on a section counts. One player lays a wash and the whole section goes wet.
-## While it's still wet, the other player drops their colour in: the two pigments run together, the section
-## wakes in the colour you mixed, and a flood of colour pours out of it across the district.
-## Too slow? It dries pale. Nothing is lost, just wet it again.
+## Point and drag. Paint goes down where the brush goes, bleeds outwards, runs into the other player's colour and
+## mixes with it (see paint_water.gd). Nothing dries up or gets taken away.
+## A landmark is a few big sections: the dome, the columns, a wing. When about half of what you can see of a section
+## is covered and both of you have put colour on it, the rest fills itself in and it wakes: a flood of colour
+## pours out of it across the district.
 
 signal section_woke(landmark: String, awake: int, total: int, at: Vector3)
+signal brushed(landmark: String, at: Vector3, share: float)       ## every so often while painting: how much of the landmark is covered
 
 const PAINT_LAYER := 1 << 19
-const MAX_WASHES := 8
 ## which parts of a model belong together, by the start of their name
 const SECTIONS := [["Column", "columns"], ["Entablature", "pediment"], ["Pediment", "pediment"], ["PorticoWall", "front wall"], ["MainBlock", "front wall"],
 	["Dome", "dome"], ["Lantern", "dome"], ["WingLeft", "left wing"], ["WingRight", "right wing"], ["Hedge", "garden"], ["Tree", "garden"], ["Planter", "garden"], ["Bowl", "bowl"], ["Water", "bowl"]]
@@ -18,21 +18,26 @@ const SECTIONS := [["Column", "columns"], ["Entablature", "pediment"], ["Pedimen
 @export var camera: Camera3D
 @export var mage: Node3D
 @export var reach := 60.0                ## stand right back and see the whole thing
-@export var wet_for := 9.0               ## seconds the second player has to join in
-@export var spread_time := 1.8
+@export var brush_size := 0.040          ## brush width, as a share of how far away you are
+@export var enough := 0.5                ## how much of what you can see has to be covered
+@export var both := 0.10                 ## and how much of it each player has to have touched
 @export var palettes := {
-	1: [["sunflower", Color("f7c948")], ["poppy", Color("f0665c")], ["sage", Color("9ccc7a")]],
-	2: [["sky", Color("6fa4f2")], ["violet", Color("b083ea")], ["teal", Color("4cc3b4")]],
+	1: [["sunflower", Color("fbc02d")], ["poppy", Color("ee4f45")], ["sage", Color("7cc05a")]],
+	2: [["sky", Color("4a90f0")], ["violet", Color("9b62e0")], ["teal", Color("2bb5a3")]],
 }
 
 var colour_index := {1: 0, 2: 0}
 var hover := {1: "", 2: ""}              ## the section under each brush
 var chips: Array = []
-var last_mix := Color.WHITE
+var wanted := 0                          ## the player whose colour a nearly finished section is missing (0: nobody)
 var _sections := {}                      ## "landmark/section" -> state
+var _waters := {}                        ## landmark -> its wet paint
 var _was := {1: false, 2: false}
-var _over := {1: "", 2: ""}            ## landmark/section under each brush
+var _over := {1: "", 2: ""}              ## landmark/section under each brush
+var _last := {1: Vector3.INF, 2: Vector3.INF}
 var _glow := {}
+var _told := 0.0
+var _wanted_until := 0.0
 
 func _ready() -> void:
 	add_to_group("duet_painter")
@@ -45,20 +50,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var n: int = key.keycode - KEY_1
-	var p: int = HandTracking.painter_player
-	if n >= 0 and n < palettes[p].size():
-		colour_index[p] = n
+	if n >= 0 and n < 6:                     # 1 2 3 are player one's colours, 4 5 6 are player two's
+		var p := 1 if n < 3 else 2
+		colour_index[p] = n % 3
+		if not HandTracking.tracker_connected:
+			HandTracking.painter_player = p
 	elif key.keycode == KEY_TAB:
-		HandTracking.painter_player = 3 - p
+		HandTracking.painter_player = 3 - HandTracking.painter_player
 	elif key.keycode == KEY_R:
 		reset()
 
 func reset() -> void:
-	for s in _sections.values():
-		for part in s["parts"]:
-			if is_instance_valid(part):
-				part.set_washes(PackedVector4Array(), PackedVector4Array(), 0)
+	for w in _waters.values():
+		w.wipe()
 	_sections.clear()
+	wanted = 0
 
 func section_name(part: Node) -> String:
 	var n := str(part.get_meta("part", part.name))
@@ -67,184 +73,219 @@ func section_name(part: Node) -> String:
 			return s[1]
 	return n.to_lower()
 
+func _key(part: Node) -> String:
+	return str(part.get_meta("landmark", "")) + "/" + section_name(part)
+
 func progress(landmark: String) -> Vector2i:
 	var seen := {}
 	for node in get_tree().get_nodes_in_group("paintable"):
 		if node.is_canvas() and str(node.get_meta("landmark", "")) == landmark:
-			seen[landmark + "/" + section_name(node)] = true
+			seen[_key(node)] = true
 	var awake := 0
 	for k in seen:
 		if _sections.has(k) and _sections[k]["awake"]:
 			awake += 1
 	return Vector2i(awake, seen.size())
 
-## The section that is wet and waiting: {name, player, left} or empty.
-func waiting() -> Dictionary:
-	for k in _sections:
-		var s: Dictionary = _sections[k]
-		if not s["awake"] and s["wet"] > 0.0:
-			return {"name": s["name"], "player": s["by"], "left": s["wet"] / wet_for}
-	return {}
-
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_layout_chips()
+	_wanted_until -= delta
+	if _wanted_until <= 0.0:
+		wanted = 0
 	for p in HandTracking.hands:
 		var h: Dictionary = HandTracking.hands[p]
 		var pressed: bool = h["down"] and not _was[p]
 		_was[p] = h["down"]
 		hover[p] = ""
 		_over[p] = ""
+		if not h["visible"] or not h["down"]:
+			_last[p] = Vector3.INF
 		if not h["visible"]:
 			continue
-		if pressed:
-			var used := false
-			for c in chips:
-				if (c["rect"] as Rect2).grow(10.0).has_point(h["pos"]):
-					if c["kind"] == "swap":
-						HandTracking.painter_player = 3 - HandTracking.painter_player
-					elif c["player"] == p:
-						colour_index[p] = c["value"]
-					used = true
-					break
-			if used:
-				h["busy"] = true
-				continue
-		var hit := _aim(p, h["pos"])
+		if pressed and _press_chip(p, h["pos"]):
+			h["busy"] = true
+			h["chip"] = true
+			continue
+		if not h["down"]:
+			h["chip"] = false
+		if h.get("chip", false):
+			continue
+		var hit := _aim(h["pos"], pressed)
 		if hit.is_empty():
+			_last[p] = Vector3.INF
 			continue
 		hover[p] = section_name(hit["part"])
-		_over[p] = str(hit["part"].get_meta("landmark", "")) + "/" + hover[p]
+		_over[p] = _key(hit["part"])
 		if pressed:
-			h["busy"] = true
-			wash(p, hit["part"], hit["position"])
+			h["busy"] = true                     # this hand is painting now, so it doesn't turn the view until it lets go
+		if h["down"] and h["busy"]:
+			_brush(p, hit["part"], hit["position"], delta)
 
-## Player p lays a wash on whatever section this part belongs to.
-func wash(p: int, part: Node, at: Vector3) -> void:
-	var landmark := str(part.get_meta("landmark", ""))
-	var section := section_name(part)
-	var key := landmark + "/" + section
+func _press_chip(p: int, at: Vector2) -> bool:
+	for c in chips:
+		if (c["rect"] as Rect2).grow(10.0).has_point(at):
+			if c["player"] == p or not HandTracking.tracker_connected:
+				colour_index[c["player"]] = c["value"]
+				if not HandTracking.tracker_connected:
+					HandTracking.painter_player = c["player"]        # one mouse: picking the other side's colour picks up their brush
+			return true
+	return false
+
+## Drag the brush to here. Fast hands leave a line, not dots. Holding still keeps feeding paint in.
+func _brush(p: int, part: Node, at: Vector3, delta: float) -> void:
+	var r := clampf(camera.global_position.distance_to(at) * brush_size, 0.16, 2.2)
+	var from: Vector3 = _last[p]
+	var w := water_for(str(part.get_meta("landmark", "")))
+	if from == Vector3.INF or from.distance_to(at) > r * 9.0:
+		w.drop(at, r, colour_of(p), 0.85)
+		_mark(p, part, at, r)
+		_last[p] = at
+	elif from.distance_to(at) > r * 0.35:
+		var steps := clampi(ceili(from.distance_to(at) / (r * 0.45)), 1, 16)
+		for i in range(1, steps + 1):
+			var q := from.lerp(at, float(i) / steps)
+			w.drop(q, r, colour_of(p), 0.55)
+			_mark(p, part, q, r)
+		_last[p] = at
+	else:
+		w.drop(at, r * 0.8, colour_of(p), 1.6 * delta)
+	_told -= delta
+	if _told <= 0.0:
+		_told = 0.35
+		brushed.emit(str(part.get_meta("landmark", "")), at, covered(str(part.get_meta("landmark", ""))))
+
+## The wet paint round a landmark, made the first time someone paints it.
+func water_for(landmark: String) -> PaintWater:
+	if _waters.has(landmark):
+		return _waters[landmark]
+	var parts := []
+	var box := AABB()
+	for n in get_tree().get_nodes_in_group("paintable"):
+		if n.is_canvas() and str(n.get_meta("landmark", "")) == landmark:
+			var b: AABB = n.global_transform * n.get_aabb()
+			box = b if parts.is_empty() else box.merge(b)
+			parts.append(n)
+	var w := PaintWater.new()
+	add_child(w)
+	w.setup(box, parts)
+	_waters[landmark] = w
+	return w
+
+func _section(key: String) -> Dictionary:
 	if not _sections.has(key):
 		var parts := []
+		var points := []
 		for n in get_tree().get_nodes_in_group("paintable"):
-			if n.is_canvas() and str(n.get_meta("landmark", "")) == landmark and section_name(n) == section:
+			if n.is_canvas() and _key(n) == key:
 				parts.append(n)
-		_sections[key] = {"name": section, "landmark": landmark, "parts": parts, "washes": [], "wet": 0.0, "by": 0, "awake": false, "strength": 0.0}
-	var s: Dictionary = _sections[key]
-	var far := 1.0                             # reach the farthest corner of the section, wherever they pointed
-	for n in s["parts"]:
-		var box: AABB = n.global_transform * n.get_aabb()
-		for i in 8:
-			far = maxf(far, at.distance_to(box.get_endpoint(i)))
-	if s["wet"] <= 0.0 and not s["awake"]:
-		s["washes"].clear()
-	if s["washes"].size() >= 4:
-		s["washes"].pop_front()
-	s["washes"].append({"pos": at, "r": 0.0, "to": far * 1.05, "col": colour_of(p)})
-	if s["wet"] > 0.0 and s["by"] != p and not s["awake"]:
-		s["awake"] = true
-		s["wet"] = 0.0
-		var a: Color = s["washes"][0]["col"]
-		last_mix = a * colour_of(p)
-		var done := progress(landmark)
-		section_woke.emit(landmark, done.x, done.y, at)
-	elif not s["awake"]:
-		s["wet"] = wet_for
-		s["by"] = p
-	var first: Color = s["washes"][0]["col"]
-	var last: Color = s["washes"][-1]["col"]
-	for n in s["parts"]:
-		n.set_pigments(first, last)
+		for n in parts:
+			points.append_array(n.sample_points(2.0, maxi(24, int(420.0 / parts.size()))))
+		var who := PackedByteArray()
+		who.resize(points.size())
+		_sections[key] = {"landmark": key.get_slice("/", 0), "name": key.get_slice("/", 1), "parts": parts, "points": points, "who": who, "awake": false, "share": 0.0}
+	return _sections[key]
 
-## Anything you can still paint breathes softly. Whatever a brush is over lights up, all of that section at once.
-func _light_up(delta: float) -> void:
-	var t := Time.get_ticks_msec() * 0.001
+## Remember which places this dab reached, once it has bled a little, and wake the section if that's enough.
+func _mark(p: int, part: Node, at: Vector3, r: float) -> void:
+	var landmark := str(part.get_meta("landmark", ""))
+	var near := {}
+	for n in get_tree().get_nodes_in_group("paintable"):
+		if n.is_canvas() and str(n.get_meta("landmark", "")) == landmark and (n.global_transform * n.get_aabb()).grow(r * 1.5).has_point(at):
+			near[_key(n)] = true
+	for key in near:
+		var s := _section(key)
+		if s["awake"]:
+			continue
+		var pts: Array = s["points"]
+		var who: PackedByteArray = s["who"]
+		var eye := camera.global_position
+		var seen := 0
+		var got := 0
+		var mine := [0, 0, 0]
+		for i in pts.size():
+			if (pts[i][0] as Vector3).distance_squared_to(at) < r * r * 2.6:
+				who[i] = who[i] | p
+			if (pts[i][1] as Vector3).dot(eye - pts[i][0]) <= 0.0:
+				continue
+			seen += 1
+			if who[i]:
+				got += 1
+				mine[1] += who[i] & 1
+				mine[2] += who[i] >> 1
+		s["who"] = who
+		s["share"] = float(got) / maxf(1.0, seen)
+		var need := maxf(1.0, both * seen)
+		if s["share"] >= enough:
+			if mine[1] >= need and mine[2] >= need:
+				wake(key, at)
+			else:
+				wanted = 1 if mine[1] < need else 2             # half done, but only one of you has been here
+				_wanted_until = 3.0
+
+func wake(key: String, at: Vector3) -> void:
+	var s := _section(key)
+	if s["awake"]:
+		return
+	s["awake"] = true
+	wanted = 0
+	_fill(s, at)
+	var done := progress(s["landmark"])
+	section_woke.emit(s["landmark"], done.x, done.y, at)
+
+## The rest of the section fills itself in, spreading out from the last stroke in both players' colours.
+func _fill(s: Dictionary, at: Vector3) -> void:
+	var w := water_for(s["landmark"])
+	var pts: Array = s["points"]
+	var who: PackedByteArray = s["who"]
+	var todo := []
+	for i in pts.size():
+		if who[i] == 0:
+			todo.append([(pts[i][0] as Vector3).distance_to(at), pts[i][0]])
+	todo.sort_custom(func(a, b): return a[0] < b[0])
+	var a := colour_of(1)
+	var b := colour_of(2)
+	var r := maxf(w.cell * 3.2, 0.3)
+	var each := maxi(1, ceili(todo.size() / 110.0))
+	for i in todo.size():
+		var q: Vector3 = todo[i][1]
+		var side := smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(q.x * 0.55 / w.cell * 0.3 + sin(q.y * 0.4 / w.cell * 0.3) * 1.7 + q.z * 0.3))
+		w.drop(q, r, Color(pow(a.r, 1.0 - side) * pow(b.r, side), pow(a.g, 1.0 - side) * pow(b.g, side), pow(a.b, 1.0 - side) * pow(b.b, side)), 0.8)
+		if i % each == each - 1:
+			await get_tree().process_frame
+
+## Share of a landmark that has paint on it.
+func covered(landmark: String) -> float:
+	var total := 0.0
+	for s in _sections.values():
+		if s["landmark"] == landmark:
+			total += 1.0 if s["awake"] else s["share"]
+	return total / maxf(1.0, progress(landmark).y)
+
+## Whatever a brush is over lifts very slightly, all of that section at once.
+func _process(delta: float) -> void:
 	for n in get_tree().get_nodes_in_group("paintable"):
 		if not n.is_canvas():
 			continue
-		var key := str(n.get_meta("landmark", "")) + "/" + section_name(n)
-		var s: Dictionary = _sections.get(key, {})
+		var key := _key(n)
 		var want := 0.0
-		if not s.get("awake", false):
-			want = 0.03 + 0.03 * sin(t * 2.0)
-			if s.get("wet", 0.0) > 0.0:
-				want = 0.10 + 0.08 * sin(t * 6.0)            # wet: hurry up
-			if key == _over[1] or key == _over[2]:
-				want += 0.16
+		if (key == _over[1] or key == _over[2]) and not _sections.get(key, {}).get("awake", false) and not (HandTracking.hands[1]["down"] or HandTracking.hands[2]["down"]):
+			want = 0.05
 		var g: float = lerpf(_glow.get(n, 0.0), want, 1.0 - exp(-delta * 10.0))
 		_glow[n] = g
 		n.set_instance_shader_parameter("pulse", g)
 
-func _process(delta: float) -> void:
-	_light_up(delta)
-	for s in _sections.values():
-		var want := 0.95 if s["awake"] else 0.62 if s["wet"] > 0.0 else 0.20
-		s["strength"] = move_toward(s["strength"], want, delta * (1.2 if want > s["strength"] else 0.25))
-		if s["wet"] > 0.0:
-			s["wet"] = maxf(0.0, s["wet"] - delta)
-		for w in s["washes"]:
-			w["r"] = minf(w["to"], w["r"] + w["to"] / spread_time * delta)
-		var pos := PackedVector4Array()
-		var col := PackedVector4Array()
-		pos.resize(MAX_WASHES)
-		col.resize(MAX_WASHES)
-		for i in s["washes"].size():
-			var w: Dictionary = s["washes"][i]
-			pos[i] = Vector4(w["pos"].x, w["pos"].y, w["pos"].z, w["r"])
-			var c: Color = w["col"]
-			if s["awake"]:                       # the two pigments become one clean, bright colour
-				c = _mixed(s["washes"])
-				var k: float = 1.0 / float(s["washes"].size())
-				c = Color(pow(c.r, k), pow(c.g, k), pow(c.b, k))
-			col[i] = Vector4(c.r, c.g, c.b, s["strength"])
-		for n in s["parts"]:
-			if is_instance_valid(n):
-				n.set_washes(pos, col, s["washes"].size())
-
-## Mix like paint, not like light: yellow and blue make green. Then brighten it so it never dries muddy.
-func _mixed(washes: Array) -> Color:
-	var c := Color(1, 1, 1)
-	for w in washes:
-		c *= w["col"] as Color
-	var n: float = 1.0 / float(washes.size())
-	c = Color(pow(c.r, n), pow(c.g, n), pow(c.b, n))
-	return Color.from_hsv(c.h, clampf(c.s * 1.6, 0.42, 0.60), clampf(c.v * 1.2, 0.0, 0.93))
-
-## Hands wobble and hedges are thin, so the brush leans towards what you most likely mean:
-## first whatever your partner has just wetted, then anything close by that still needs paint.
-func _aim(p: int, screen: Vector2) -> Dictionary:
-	var direct := _pick(screen)
-	var best := _wants(p, direct)
-	if best == 2 or (best == 1 and not _partner_waiting(p)):
-		return direct
-	var found := direct
+## Hands wobble and hedges are thin: if a press just misses, take the nearest thing you could have meant.
+func _aim(screen: Vector2, pressed: bool) -> Dictionary:
+	var hit := _pick(screen)
+	if not hit.is_empty() or not pressed:
+		return hit
 	var unit: float = get_viewport().get_visible_rect().size.y / 100.0
-	for ring in [2.2, 4.4, 6.6]:
-		for i in 10:
-			var h := _pick(screen + Vector2.from_angle(TAU * (i + ring) / 10.0) * ring * unit)
-			var score := _wants(p, h)
-			if score > best:
-				best = score
-				found = h
-		if best == 2 or (best == 1 and not _partner_waiting(p)):
-			break
-	return found
-
-func _state(hit: Dictionary) -> Dictionary:
-	return _sections.get(str(hit["part"].get_meta("landmark", "")) + "/" + section_name(hit["part"]), {})
-
-func _wants(p: int, hit: Dictionary) -> int:
-	if hit.is_empty():
-		return -1
-	var s := _state(hit)
-	if s.get("awake", false):
-		return 0
-	return 2 if s.get("wet", 0.0) > 0.0 and s.get("by", 0) != p else 1
-
-func _partner_waiting(p: int) -> bool:
-	for s in _sections.values():
-		if not s["awake"] and s["wet"] > 0.0 and s["by"] != p:
-			return true
-	return false
+	for ring in [1.5, 3.0]:
+		for i in 8:
+			hit = _pick(screen + Vector2.from_angle(TAU * i / 8.0) * ring * unit)
+			if not hit.is_empty():
+				return hit
+	return {}
 
 func _pick(screen: Vector2) -> Dictionary:
 	if camera == null:

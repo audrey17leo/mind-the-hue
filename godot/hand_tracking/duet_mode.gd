@@ -12,6 +12,7 @@ var _life: ColourLife
 func _ready() -> void:
 	_life = get_tree().get_first_node_in_group("colour_life")
 	painter.section_woke.connect(_on_woke)
+	painter.brushed.connect(_on_brushed)
 	var file := FileAccess.get_file_as_string("res://environment/wells.json")
 	for w: Dictionary in JSON.parse_string(file):
 		var at := Vector3(w["p"][0], w["p"][1], w["p"][2])
@@ -36,15 +37,13 @@ func _process(_delta: float) -> void:
 		progress_text = "%s is awake" % _cap(here)
 		return
 	progress_text = "%s, %d of %d awake" % [_cap(here), done.x, done.y] if done.y > 1 else _cap(here)
-	var wet: Dictionary = painter.waiting()
-	if not wet.is_empty():
-		hint = "The %s is wet! Player %d, drop your colour in before it dries" % [wet["name"], 3 - int(wet["player"])]
-	else:
-		hint = "Pinch any part of it to lay a wash. It takes both of you to wake it"
-	if not HandTracking.tracker_connected and wet.is_empty():
-		hint += " (Tab swaps the mouse between players)"
-	elif not HandTracking.tracker_connected:
-		hint += " (Tab)"
+	hint = "Pinch and drag to paint it. It takes both of your colours to wake it"
+
+## Every stroke lets a little colour back into the grass around it.
+func _on_brushed(landmark: String, at: Vector3, share: float) -> void:
+	if _life and places.has(landmark):
+		var big: bool = landmark == "the Portico"
+		_life.flood(Vector3(at.x, 0, at.z), lerpf(7.0, 24.0, share) if big else lerpf(4.0, 9.0, share), 0 if big else places[landmark][1], 2.5)
 
 func _on_woke(landmark: String, awake: int, total: int, at: Vector3) -> void:
 	if _life == null or not places.has(landmark):

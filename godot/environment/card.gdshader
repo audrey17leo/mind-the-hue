@@ -8,11 +8,14 @@ uniform float metres = 0.9;
 uniform float contrast = 0.9;
 uniform float wander = 0.55;                // how far a wash drifts towards the colours next to it
 uniform bool see_through = true;
-varying vec3 at; varying vec3 nrm; varying vec3 where;
-void vertex() { at = VERTEX; nrm = NORMAL; where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying vec3 at; varying vec3 nrm; varying vec3 where; varying float here;
+void vertex() {
+	here = appear(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD); VERTEX.y *= mix(0.55, 1.0, here);      // it grows up out of the paper as you come near
+	 at = VERTEX; nrm = NORMAL; where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec3 tri(vec3 p, vec3 w) { return texture(grain, p.zy).rgb * w.x + texture(grain, p.xz).rgb * w.y + texture(grain, p.xy).rgb * w.z; }
 vec3 turn(vec3 c, float a) { vec3 k = vec3(0.57735); float s = sin(a), o = cos(a); return c * o + cross(k, c) * s + k * dot(k, c) * (1.0 - o); }
 void fragment() {
+	if (here < 0.999 && speckle(FRAGCOORD.xy) > here) discard;
 	if (see_through && !IN_SHADOW_PASS && in_the_way(where, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	vec3 w = pow(abs(nrm), vec3(4.0)); w /= w.x + w.y + w.z; vec3 c = COLOR.rgb;
 	vec2 off = fract(vec2(UV2.x * 7.31, UV2.x * 3.17)); vec3 p = texture(paint, UV * metres + off).rgb; vec3 mean = textureLod(paint, vec2(0.5), 9.0).rgb;
