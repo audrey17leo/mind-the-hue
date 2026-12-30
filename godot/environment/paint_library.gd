@@ -4,7 +4,7 @@ extends RefCounted
 
 const SHADER := preload("res://environment/paper.gdshader")
 const OWN := {"plain": 0.0, "bark_birch": 0.0, "wash": 0.0, "starwarm": 0.25, "starcool": 0.35, "moss": 0.35, "pebble": 0.35, "scales": 0.2, "cap": 0.1, "ink": 0.0, "lamp": 0.0, "glow": 0.0, "foam": 0.0, "gold": 0.3, "petal": 0.25, "stone": 0.3, "iron": 0.25, "wood": 0.45, "red": 0.35, "frost": 0.5, "rock": 0.5, "cliff": 0.5, "vine": 0.35, "ancient": 0.35, "teal": 0.5, "violet": 0.5, "lime": 0.45, "ground_winter": 0.15, "shingle": 0.12, "oak": 0.4, "darkbark": 0.25, "mossy": 0.45, "clover": 0.45, "warmstone": 0.2, "coolstone": 0.15, "plaster": 0.2, "clay": 0.4, "amber": 0.6, "candle": 0.0, "pebbleskin": 0.0, "mosshair": 0.12}
-const METRES := {"clover": 1.0, "pebbleskin": 1.2, "mosshair": 1.6, "shingle": 0.75, "oak": 0.8, "darkbark": 0.8, "mossy": 1.0, "warmstone": 1.1, "coolstone": 1.1, "plaster": 0.35, "clay": 0.8}       # cottage swatches, repeats per metre
+const METRES := {"clover": 1.0, "pebbleskin": 1.2, "mosshair": 1.6, "shingle": 0.75, "oak": 0.8, "darkbark": 0.8, "mossy": 1.0, "warmstone": 0.45, "coolstone": 0.6, "plaster": 0.35, "clay": 0.8}       # cottage swatches, repeats per metre
 const SPECIAL := {"waterfall": "res://environment/falling_water.gdshader"}
 static var _made := {}
 
@@ -16,9 +16,9 @@ static func get_paint(swatch: String) -> ShaderMaterial:
 		m.shader = load("res://environment/card.gdshader")
 		m.set_shader_parameter("paint", load("res://environment/paint/%s.png" % swatch))
 		m.set_shader_parameter("grain", load("res://environment/paint/paper_grain.png"))
-		m.set_shader_parameter("metres", {"wc_stone": 0.28, "wc_moss": 0.45, "wc_wood": 0.50, "wc_pad": 0.40}.get(swatch, 0.45))
-		m.set_shader_parameter("contrast", {"wc_plain": 0.6, "wc_wood": 0.55, "wc_stone": 0.75}.get(swatch, 0.8))
-		m.set_shader_parameter("wander", {"wc_stone": 0.30, "wc_plain": 0.30, "wc_moss": 0.15, "wc_pad": 0.15}.get(swatch, 0.22))
+		m.set_shader_parameter("metres", {"wc_stone": 0.28, "wc_moss": 0.45, "wc_wood": 0.55, "wc_pad": 0.40, "wc_rubble": 0.30, "wc_bark": 0.55}.get(swatch, 0.45))
+		m.set_shader_parameter("contrast", {"wc_plain": 0.6, "wc_wood": 0.80, "wc_stone": 0.9, "wc_rubble": 0.95, "wc_bark": 0.75}.get(swatch, 0.8))
+		m.set_shader_parameter("wander", {"wc_stone": 0.22, "wc_plain": 0.30, "wc_rubble": 0.12, "wc_bark": 0.10, "wc_wood": 0.14, "wc_moss": 0.15, "wc_pad": 0.15}.get(swatch, 0.22))
 		_made[swatch] = m
 		return m
 	if swatch in ["soft", "softlight", "eye"]:                # the Pebbles and their house
@@ -47,7 +47,7 @@ static func get_paint(swatch: String) -> ShaderMaterial:
 	if swatch.begins_with("bark") or swatch == "wood":
 		m.set_shader_parameter("metres", Vector2(1.1, 0.35))
 	if swatch in ["stone", "bark_birch", "wash", "warmstone"]:
-		m.set_shader_parameter("contrast", 2.2 if swatch == "stone" else 1.5)
+		m.set_shader_parameter("contrast", 1.05 if swatch in ["stone", "warmstone"] else 1.5)
 	if swatch in ["mosshair", "coolstone", "pebbleskin"]:
 		m.set_shader_parameter("contrast", 0.75)
 	if swatch == "moss":

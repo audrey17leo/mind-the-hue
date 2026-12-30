@@ -2,6 +2,7 @@ shader_type sky;
 // A loose wet-in-wet sky. Every district owns its own colours. You see each one lying in its own direction,
 // and it takes over the whole sky as you walk into it.
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
+uniform sampler2D painting : source_color, repeat_enable, filter_linear_mipmap;      // the day sky from the sketchbook
 uniform vec4 here = vec4(0.0);                       // how much of you is in winter, summer, spring, autumn
 uniform vec4 way_x = vec4(-1.0, 1.0, 1.0, -1.0);      // direction of each district from where you stand
 uniform vec4 way_z = vec4(-1.0, -1.0, 1.0, 1.0);
@@ -24,11 +25,15 @@ void sky() {
 	vec3 s = mix(low, mid, smoothstep(0.10, 0.42, e)); s = mix(s, top, smoothstep(0.40, 0.92, e));
 	s *= 1.0 - 0.10 * smoothstep(0.02, 0.0, abs(e - 0.44)) * smoothstep(0.4, 0.7, b);      // a tide line where one wash dried first
 	s = mix(s, vec3(0.99, 0.97, 0.93), 0.30 * smoothstep(0.55, 0.85, c) * (1.0 - e));      // thin paint, paper showing
-	float n = a * 0.52 + b * 0.34 + c * 0.14; float n2 = wash((p + vec2(0.10, 0.30)) * 0.09 + t) * 0.52 + wash((p + vec2(0.10, 0.30)).yx * 0.21 + vec2(0.3, a * 0.12)) * 0.34 + c * 0.14;
-	float wet = mix(0.03, 0.22, smoothstep(0.35, 0.7, wash(p * 0.13 + 0.7)));              // some cloud edges crisp, others bled out
-	float cl = smoothstep(cover, cover + wet, n + 0.02) * smoothstep(0.0, 0.10, up); float under = smoothstep(-0.05, 0.12, n2 - n);
-	vec3 cloud = mix(vec3(1.0, 0.985, 0.955), shade, 0.62 * under + 0.12 * (1.0 - b));
-	s = mix(s, cloud, cl * 0.9);
+	// the painting itself, once across the dome: its own blues over winter and summer, its washes and edges in the colours of the others
+	vec2 q = p * 0.145 + vec2(0.31, 0.12) + t * 0.6 + (vec2(a, b) - 0.5) * 0.012; vec3 art = texture(painting, q).rgb; vec3 mean = textureLod(painting, vec2(0.5), 11.0).rgb;
+	float l = dot(art, vec3(0.3, 0.59, 0.11)); float lm = dot(mean, vec3(0.3, 0.59, 0.11)); float own = smoothstep(0.20, 0.60, w.x * 0.8 + w.y); float near = smoothstep(0.02, 0.30, up);
+	vec3 re = s * pow(l / lm, 0.85) * mix(vec3(1.0), (art / l) / (mean / lm), 0.30); vec3 hers = mix(art, vec3(1.0), 0.06) * mix(vec3(1.0), s / max(dot(s, vec3(0.333)), 0.1) , 0.25);
+	s = mix(s, mix(re, hers, own * 0.85), near * 0.92);
+	float cl = smoothstep(lm * 1.45, lm * 2.0, l + (b - 0.5) * 0.10) * smoothstep(0.0, 0.10, up);           // where the paper shows through, that's cloud
+	float l2 = dot(texture(painting, q + vec2(0.012, 0.03)).rgb, vec3(0.3, 0.59, 0.11)); float under = smoothstep(-0.02, 0.16, l - l2);
+	vec3 cloud = mix(vec3(1.0, 0.985, 0.955), shade, 0.55 * under + 0.12 * (1.0 - b));
+	s = mix(s, cloud, cl * 0.88);
 	float g = dot(s, vec3(0.3, 0.59, 0.11)); s = mix(mix(vec3(g), vec3(0.93, 0.92, 0.90), 0.55), s, colour);
 	COLOR = mix(low * mix(0.93, 1.0, colour), s, smoothstep(-0.02, 0.05, EYEDIR.y));
 }

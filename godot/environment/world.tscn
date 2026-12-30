@@ -15,9 +15,11 @@
 [ext_resource type="PackedScene" path="res://environment/assets/bridge.glb" id="18_bridge"]
 [ext_resource type="PackedScene" path="res://environment/assets/bridge_plain.glb" id="19_bridge"]
 [ext_resource type="Shader" path="res://environment/painted_sky.gdshader" id="20_sky"]
+[ext_resource type="Texture2D" path="res://environment/paint/sky_day.jpg" id="21_skyday"]
 [ext_resource type="Texture2D" path="res://environment/brush.png" id="21_painting"]
 [ext_resource type="Script" path="res://environment/colour_life.gd" id="23_life"]
 [ext_resource type="Script" path="res://environment/moods.gd" id="24_moods"]
+[ext_resource type="Script" path="res://dialogue/cast.gd" id="25_cast"]
 [ext_resource type="Script" path="res://environment/wonders.gd" id="22_wonders"]
 
 [sub_resource type="CapsuleShape3D" id="mage_capsule"]
@@ -26,6 +28,7 @@ height = 1.1
 
 [sub_resource type="ShaderMaterial" id="sky_mat"]
 shader = ExtResource("20_sky")
+shader_parameter/painting = ExtResource("21_skyday")
 shader_parameter/brush = ExtResource("21_painting")
 
 [sub_resource type="Sky" id="sky"]
@@ -141,6 +144,12 @@ script = ExtResource("24_moods")
 mage = NodePath("../Mage")
 world = NodePath("../WorldEnvironment")
 sun = NodePath("../Sun")
+
+[node name="Cast" type="Node" parent="." node_paths=PackedStringArray("mage", "painter", "camera_pivot")]
+script = ExtResource("25_cast")
+mage = NodePath("../Mage")
+painter = NodePath("../Painter")
+camera_pivot = NodePath("../CameraPivot")
 
 [node name="UI" type="CanvasLayer" parent="."]
 

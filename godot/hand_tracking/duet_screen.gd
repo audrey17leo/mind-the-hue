@@ -58,6 +58,8 @@ func _line(text: String, y: float, size: int, alpha := 1.0) -> void:
 	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(INK, alpha))
 
 func _draw() -> void:
+	if painter.asleep:                          # someone is talking: put the paints away
+		return
 	var view := get_viewport_rect().size
 	var now := Time.get_ticks_msec() / 1000.0
 	for c in painter.chips:

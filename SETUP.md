@@ -12,6 +12,7 @@ The whole city starts in lighter, washed-out versions of its colours. Only paint
 Two players, one mage, one webcam. Stand side by side: whoever is on the **left half** of the camera is Player 1, the **right half** is Player 2. Both hands paint at the same time.
 
 - **Fly** with WASD. Shift is faster, Space does a loop.
+- **Talk to people.** Somebody runs up shouting for help. Press E when it shows over them, or click or pinch them. Go on with a click, a pinch, E or Space. Then follow them. To change what they say, their name or their colour, edit `godot/dialogue/characters.json`. They're a plain circle for now: give `model` in `dialogue/talker.gd` a scene to swap in a real character.
 - **Pinch and drag to paint.** Paint goes down where your hand goes, bleeds outwards and mixes with whatever is next to it. Hold still and it keeps soaking in. Nothing dries up or disappears.
 - **It takes both of you.** The Portico is seven big sections: dome, columns, pediment, front wall, two wings and the garden. When about half of a section is covered and both players have put colour on it, the rest fills itself in and the colour floods out. If it's only waiting for one of you, that player's colours bounce.
 - **The camera looks down on the world** while you explore. Near the Portico it swings down and turns to face it.

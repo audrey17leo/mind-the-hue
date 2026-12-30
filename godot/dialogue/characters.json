@@ -1,0 +1,28 @@
+[
+	{
+		"name": "Student",
+		"colour": "5b8fd6",
+		"landmark": "the Portico",
+		"starts_at": [5.0, 6.0],
+		"waits_at": [-79.0, 4.0],
+		"shout": "HELP!!",
+		"meet": [
+			"HELP. HELP HELP HELP.",
+			"My school is DEAD. It's gone all grey and nobody will fix it.",
+			"You two have paint! Follow me. Quickly!"
+		],
+		"arrive": [
+			"There. Look at it. Completely dead.",
+			"It needs BOTH of you. One colour won't wake it up.",
+			"Hold and drag on it. Please hurry, I have a test."
+		],
+		"working": [
+			"Wait. Is it breathing? KEEP GOING.",
+			"More! Both of you! Don't stop now!"
+		],
+		"done": [
+			"IT'S ALIVE! You did it!",
+			"Oh no. That means I have lessons."
+		]
+	}
+]

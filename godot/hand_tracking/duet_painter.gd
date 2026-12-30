@@ -29,6 +29,7 @@ const SECTIONS := [["Column", "columns"], ["Entablature", "pediment"], ["Pedimen
 var colour_index := {1: 0, 2: 0}
 var hover := {1: "", 2: ""}              ## the section under each brush
 var chips: Array = []
+var asleep := false                      ## no painting while someone is talking
 var wanted := 0                          ## the player whose colour a nearly finished section is missing (0: nobody)
 var _sections := {}                      ## "landmark/section" -> state
 var _waters := {}                        ## landmark -> its wet paint
@@ -89,6 +90,9 @@ func progress(landmark: String) -> Vector2i:
 
 func _physics_process(delta: float) -> void:
 	_layout_chips()
+	if asleep:
+		_last = {1: Vector3.INF, 2: Vector3.INF}
+		return
 	_wanted_until -= delta
 	if _wanted_until <= 0.0:
 		wanted = 0

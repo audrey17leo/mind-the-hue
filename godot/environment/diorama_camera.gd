@@ -25,6 +25,8 @@ var _turn_for := 0.0
 var _zoom := 1.0
 var _look := Vector2.ZERO                           ## trackpad movement since the last frame
 var _boom := 0.0
+var talk_to: Node3D                                 ## whoever is speaking: the camera comes down to the two of you
+var _talk := 0.0
 
 @onready var _camera: Camera3D = $Camera3D
 
@@ -74,6 +76,12 @@ func _process(delta: float) -> void:
 		_tilt = lerpf(_tilt, 0.0, 1.0 - exp(-delta * 2.0))
 		var to := landmark - mage.global_position
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-delta * 2.0))
+	_talk = lerpf(_talk, 1.0 if talk_to else 0.0, 1.0 - exp(-delta * 4.0))
+	if talk_to and mage:                            # swing round so you see both of you, side on
+		var to := talk_to.global_position - mage.global_position
+		var side := atan2(-to.x, -to.z) + 0.75
+		rotation.y = lerp_angle(rotation.y, side, 1.0 - exp(-delta * 3.0))
+		global_position = global_position.lerp((talk_to.global_position + mage.global_position) * 0.5 + Vector3.UP * 0.75, 1.0 - exp(-delta * 9.0))
 	_place()
 
 func _base() -> float:
@@ -86,10 +94,15 @@ func _place() -> void:
 	var low := smoothstep(deg_to_rad(explore_tilt), deg_to_rad(-8.0), pitch) * (1.0 - easel)      # 1 when looking along the ground
 	var back := lerpf(lerpf(explore_distance, low_distance, low), easel_distance, easel) * _zoom
 	var up := lerpf(0.55 * low, 0.9, easel)
+	rotation.x = lerpf(rotation.x, deg_to_rad(-17.0), _talk)
+	pitch = lerpf(pitch, rotation.x, _talk)
+	back = lerpf(back, 6.8, _talk)
+	up = lerpf(up, 0.0, _talk)
+	low = maxf(low, _talk)
 	_boom = back if _boom == 0.0 else _boom
 	_boom = minf(lerpf(_boom, back, 0.2), _clear(up, back, low))
 	_camera.transform = Transform3D(Basis(Vector3.RIGHT, pitch - rotation.x), Vector3(0, up, _boom))
-	_camera.fov = lerpf(lerpf(explore_fov, low_fov, low), easel_fov, easel)
+	_camera.fov = lerpf(lerpf(lerpf(explore_fov, low_fov, low), easel_fov, easel), 46.0, _talk)
 
 ## Stops the camera sinking into a hill or a wall when it is low down.
 func _clear(up: float, back: float, low: float) -> float:
